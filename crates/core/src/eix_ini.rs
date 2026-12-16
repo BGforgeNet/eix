@@ -107,6 +107,7 @@ impl EixIni {
             &text(auto_pause::SECTION, auto_pause::PERCENT_KEY),
         );
         let auto_pause = Triggers {
+            multiplayer: pause(auto_pause::MULTIPLAYER_KEY) != 0,
             limits,
             enemy_sighted: pause(auto_pause::SIGHTED_KEY) != 0,
             enemy_aggro: pause(auto_pause::AGGRO_KEY) != 0,
@@ -232,6 +233,20 @@ mod tests {
             with(FIXES_SECTION, "SmoothCamera", -1).fixes.smooth_camera,
             u32::MAX
         );
+    }
+
+    #[test]
+    fn auto_pause_multiplayer_only_opts_in_the_host() {
+        for enabled in [false, true] {
+            let triggers = with("AutoPause", "Multiplayer", i32::from(enabled)).auto_pause;
+            assert!(!triggers.any());
+            assert!(triggers.applies_to(false, false));
+            assert!(!triggers.applies_to(true, false));
+            assert!(!triggers.applies_to(false, true));
+            assert_eq!(triggers.applies_to(true, true), enabled);
+        }
+        let defaults = with("AutoPause", "EnemyDead", 1).auto_pause;
+        assert!(!defaults.applies_to(true, true));
     }
 
     #[test]

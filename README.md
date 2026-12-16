@@ -18,7 +18,7 @@ Reference pages: [eix site](https://bgforgenet.github.io/eix/).
 - [Widescreen](docs/addon.md#launcher-settings): the interface adapts to wide resolution.
 - [Game options](docs/engine.md#game-options): keep running or stay on screen when the window loses focus, confine the
   cursor, smoother camera, sharper unit shadows, spells on the unit panel.
-- [AutoPause](docs/engine.md#autopause): pause on low health, an enemy in sight or an attack, in single player.
+- [AutoPause](docs/engine.md#autopause): pause on low health, enemy sightings or attacks in single player or as host.
 - [Encumbrance rebalance](docs/engine.md#encumbrance): more stamina allows to run longer, but heavy load reduces speed
   and increases stamina spend.
 - [FLAC music](docs/engine.md#flac-music): FLAC tracks in place of MP3.

@@ -1,4 +1,4 @@
-//! AutoPause, from eix.ini's `[AutoPause]` in the mod folder: in single player the game pauses when a party
+//! AutoPause, from eix.ini's `[AutoPause]`: in single player or on an opted-in host the game pauses when a party
 //! member's health drops below a limit, an enemy comes into view, an enemy turns on the party or an enemy in view dies
 //! (core's [`eix_core::auto_pause`]).
 //!
@@ -35,8 +35,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use eix_core::auto_pause::{
-    AGGRO_KEY, DEAD_KEY, ENGAGED_TICKS, Engaged, HEALTH_KEY, Limits, MAX_WAIT, PERCENT_KEY,
-    ReadyOnset, SIGHTED_KEY, Start, Told, Triggers, Watch, death_in_view, is_enemy, paused_fade,
+    AGGRO_KEY, DEAD_KEY, ENGAGED_TICKS, Engaged, HEALTH_KEY, Limits, MAX_WAIT, MULTIPLAYER_KEY,
+    PERCENT_KEY, ReadyOnset, SIGHTED_KEY, Start, Told, Triggers, Watch, death_in_view, is_enemy,
+    paused_fade,
 };
 use eix_engine::game::flow::{DRAW_ALL, UPDATE_PERIOD};
 use eix_engine::game::net::{is_multiplayer_client, live_server};
@@ -117,6 +118,7 @@ struct State {
 
 static STATE: Mutex<State> = Mutex::new(State {
     triggers: Triggers {
+        multiplayer: false,
         limits: Limits::OFF,
         enemy_sighted: false,
         enemy_aggro: false,
@@ -540,19 +542,17 @@ unsafe fn check() {
         .lock()
         .map(|mut d| std::mem::take(&mut *d))
         .unwrap_or_default();
-    // A network game is never paused for one player.
-    // SAFETY: the build was checked before WinMain, on the game's thread.
-    if unsafe { is_multiplayer_client() } {
-        return;
-    }
-    // SAFETY: as above.
-    if unsafe { live_server() }.is_some() {
-        return;
-    }
     let Ok(mut state) = STATE.lock() else {
         return;
     };
     let triggers = state.triggers;
+    // SAFETY: the build was checked before WinMain, on the game's thread.
+    let client = unsafe { is_multiplayer_client() };
+    // SAFETY: as above.
+    let server = unsafe { live_server() }.is_some();
+    if !triggers.applies_to(client, server) {
+        return;
+    }
     // SAFETY: on the game's thread.
     let players = unsafe { players() };
     // SAFETY: on the game's thread, the client's world constructed.
@@ -704,7 +704,8 @@ fn redirect(
 pub(crate) fn install(token: &BeforeWinMain, triggers: Triggers) {
     let limits = triggers.limits;
     let shown = format!(
-        "{HEALTH_KEY} {}, {PERCENT_KEY} {}, {SIGHTED_KEY} {}, {AGGRO_KEY} {}, {DEAD_KEY} {}",
+        "{MULTIPLAYER_KEY} {}, {HEALTH_KEY} {}, {PERCENT_KEY} {}, {SIGHTED_KEY} {}, {AGGRO_KEY} {}, {DEAD_KEY} {}",
+        u8::from(triggers.multiplayer),
         limits.health,
         limits.percent,
         u8::from(triggers.enemy_sighted),

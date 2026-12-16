@@ -84,9 +84,13 @@ screen, paused. Minimising the window yourself stays the game's: it pauses, and 
 
 ### AutoPause
 
-In single player, the game pauses when a party member's health drops low, an enemy comes into view, an enemy turns on
-the party, or an enemy in view dies; each event has its own [setting](eix-ini.md#autopause). A network game never
-pauses. addon.log names what paused the game.
+AutoPause can pause the game when a party member's health drops low, an enemy comes into view, an enemy turns on
+the party, or an enemy in view dies. Each event has its own [setting](eix-ini.md#autopause). addon.log names the
+event that triggered the pause request.
+
+By default these settings apply only in single player. With `Multiplayer=1`, the host checks all players' parties
+and requests a pause for everyone through the game's normal pause command. Guests' settings have no effect.
+Enemy sightings and attacks still wait for the enemy to appear on the host's screen or for the timeout below.
 
 - Health: a party member's health drops below a limit of `Health` or `HealthPercent`. Each key takes a list; per
   member, every limit becomes hit points from that member's maximum, the two keys form one set, and limits equal in

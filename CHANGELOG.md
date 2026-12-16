@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Hosts can set `Multiplayer=1` under [AutoPause](docs/eix-ini.md#autopause) to request a pause for everyone
+  when any player's party triggers one of the host's rules.
+
 ### Fixed
 
 - [MorphOffsets](docs/engine.md#fixes) fixes a rare crash when drawing a unit's shadow before its first animation update.

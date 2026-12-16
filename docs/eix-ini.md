@@ -19,7 +19,8 @@ The switches of the [fixes](engine.md#fixes) and the [game options](engine.md#ga
 
 ## AutoPause
 
-The events that pause single player ([AutoPause](engine.md#autopause)), each off by default:
+[AutoPause](engine.md#autopause) applies to single player by default. To use it as host, set `Multiplayer=1`
+and enable at least one event, for example `HealthPercent=25`. All settings default to off.
 
 | Key | Value |
 |---|---|
@@ -28,6 +29,7 @@ The events that pause single player ([AutoPause](engine.md#autopause)), each off
 | `EnemySighted` | 1: an enemy comes into the party's view while none was in view, once its model is drawn |
 | `EnemyAggro` | 1: an enemy turns on a party member while no enemy was aggressive to the party, unless the party attacked it first |
 | `EnemyDead` | 1: an enemy in the party's view dies, whoever killed it |
+| `Multiplayer` | 1: when hosting, request a pause for everyone on the selected events across all parties |
 
 `Health` and `HealthPercent` take comma-separated lists; spaces around the commas are fine, and a single value works
 as a list of one. A 0 in a list adds no limit. An entry that is negative, is a percentage above 100 or is not a

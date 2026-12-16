@@ -1,4 +1,4 @@
-//! AutoPause: the single-player game pauses when a party member's health falls below a limit, an enemy comes into
+//! AutoPause: the game pauses when a party member's health falls below a limit, an enemy comes into
 //! view, an enemy turns on the party or an enemy in view dies, as eix.ini's `[AutoPause]` section sets
 //! (`docs/engine.md`, `docs/eix-ini.md`).
 
@@ -231,10 +231,14 @@ pub const SIGHTED_KEY: &str = "EnemySighted";
 pub const AGGRO_KEY: &str = "EnemyAggro";
 /// The key of [`Triggers::enemy_dead`].
 pub const DEAD_KEY: &str = "EnemyDead";
+/// The key of [`Triggers::multiplayer`].
+pub const MULTIPLAYER_KEY: &str = "Multiplayer";
 
 /// Everything that pauses the game.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Triggers {
+    /// Also check the triggers when hosting a network game.
+    pub multiplayer: bool,
     /// The health limits.
     pub limits: Limits,
     /// An enemy comes into the party's view while none was in view.
@@ -246,6 +250,15 @@ pub struct Triggers {
 }
 
 impl Triggers {
+    /// A network host needs both the server tick and a local client to send the pause request.
+    pub fn applies_to(self, network_client: bool, network_server: bool) -> bool {
+        match (network_client, network_server) {
+            (false, false) => true,
+            (true, true) => self.multiplayer,
+            _ => false,
+        }
+    }
+
     /// Whether anything pauses the game.
     pub fn any(self) -> bool {
         self.limits.any() || self.enemy_sighted || self.enemy_aggro || self.enemy_dead
