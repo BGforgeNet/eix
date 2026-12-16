@@ -18,17 +18,17 @@ fetch() {
     rm "$tmp/tool.tgz"
 }
 
-fetch https://github.com/EmbarkStudios/cargo-deny/releases/download/0.20.2/cargo-deny-0.20.2-x86_64-unknown-linux-musl.tar.gz \
-    9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f \
-    cargo-deny-0.20.2-x86_64-unknown-linux-musl/cargo-deny
+fetch https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz \
+    f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c \
+    cargo-deny-0.22.3-x86_64-unknown-linux-musl/cargo-deny
 fetch https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-x86_64-unknown-linux-musl.tar.gz \
     3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4 \
     cargo-about-0.9.3-x86_64-unknown-linux-musl/cargo-about
-fetch https://github.com/Boshen/cargo-shear/releases/download/v1.14.0/cargo-shear-x86_64-unknown-linux-musl.tar.gz \
-    9004df4eb031a456026c4326ae0d0ce545321527a67be90f4524c1be729dc40e \
+fetch https://github.com/Boshen/cargo-shear/releases/download/v1.14.1/cargo-shear-x86_64-unknown-linux-musl.tar.gz \
+    7b4cec5ec12e22717670721ace1edbd97a65cb9e08864466d292a3009bb85d1a \
     cargo-shear
-fetch https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz \
-    bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b \
+fetch https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz \
+    3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 \
     zizmor
 fetch https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
     8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 \
