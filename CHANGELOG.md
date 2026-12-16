@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 ### Added
 
 - Plugins can identify eix and read its version through [EixGetApi](docs/addon.md#eixgetapi).
 - Hosts can set `Multiplayer=1` under [AutoPause](docs/eix-ini.md#autopause) to request a pause for everyone
-  when any player's party triggers one of the host's rules.
+  when any player's party triggers one of the host's rules. Multiplayer AutoPause is off by default.
 
 ### Fixed
 
