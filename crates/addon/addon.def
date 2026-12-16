@@ -1,3 +1,4 @@
 EXPORTS
     Handler @1
     Apply @2
+    EixGetApi @3

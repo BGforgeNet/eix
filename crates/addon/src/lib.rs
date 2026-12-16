@@ -1,8 +1,5 @@
 #![warn(missing_docs, unreachable_pub, clippy::missing_panics_doc)]
-#![expect(
-    unsafe_code,
-    reason = "the DLL's exports (Handler, Apply) and DllMain are its ABI"
-)]
+#![expect(unsafe_code, reason = "the DLL's exports and DllMain are its ABI")]
 //! `addon.dll`: mod loading, plugins, patch groups, console, Lua.
 //!
 //! The loader calls [`Apply`] from game.exe's entry point. It checks the loader contract, then points the CRT's
@@ -12,6 +9,7 @@ use std::ffi::c_void;
 
 use eix_engine::win::{error_box, exit_process};
 
+mod api;
 mod auto_pause;
 mod auto_recover;
 mod cli;

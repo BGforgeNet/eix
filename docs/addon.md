@@ -243,3 +243,20 @@ Only the differences; everything else behaves as the original.
 | The fixed patch | the spell-name patch that the original always writes is written only when an INI is found |
 | `SpellAddonInfo.txt` | not written (the original writes its documentation to the working folder) |
 | Sites that do not hold | a feature whose sites do not hold the expected bytes, or whose original crashes, is logged and left out; the others apply (the original writes anyway, and a crash stops every later feature). FatalErrorExit skips only AntiCrash's five NOPs at FatalError's exit call; any other mismatch fails the whole group |
+
+## EixGetApi
+
+Plugins can identify eix as soon as its `addon.dll` loads. Include [eix.h](eix.h) and pass the loaded
+module's handle to `GetProcAddress`. A missing export or a null result means the requested API is unavailable.
+
+```c
+EixGetApiFn get_api = (EixGetApiFn)GetProcAddress(addon, "EixGetApi");
+const EixApiV1 *api = get_api ? get_api(1) : NULL;
+if (api && api->api_version == 1 && api->size >= sizeof(*api)) {
+    printf("eix %s\n", api->eix_version());
+}
+```
+
+Version 1 reports the eix package version. The API version identifies the table layout independently of
+the package version. Request an exact API version. Unsupported versions, including zero, return null.
+The table and string are read-only and valid until the DLL unloads. Never free them.
