@@ -28,6 +28,7 @@ key the game's default (on) stands. `Enabled` 0 does not turn it off.
 | KillScriptOutside | `KillScript` outside a script writes through null (AntiCrash on) | reported, game goes on |
 | LowercaseTable | slow per-character lower-case conversion in parsing and lookups | cached; zone loads about 30 % faster |
 | ViewDepthInit | uninitialised depth can crash the draw sort on a first zone load | depth starts at 0 |
+| MorphOffsets | drawing a unit's shadow before its first animation update can crash the game | new vertex offsets start at zero, leaving the model in its base shape until the animation supplies them |
 | MappedFileMessage | a failed-open message over 210 bytes overflows its buffer | path cut at 210 |
 | PresentFailure | a screen lock or UAC prompt in full screen ends the game | flip waits, frame skipped |
 | FullScreenFallback | a refused full-screen mode crashes | next larger mode, game in its top left corner |

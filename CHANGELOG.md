@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- [MorphOffsets](docs/engine.md#fixes) fixes a rare crash when drawing a unit's shadow before its first animation update.
+
 ## 0.3.1
 
 ### Added

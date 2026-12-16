@@ -29,6 +29,7 @@ mod load_failure_leaks;
 mod lowercase_table;
 mod mapped_file_message;
 mod missing_player_mode;
+mod morph_offsets;
 mod no_audio_device;
 mod player_list_on_join;
 mod point_light_overflow;
@@ -92,6 +93,7 @@ const FIXES: &[(&str, Option<Switch>, Build)] = &[
     ("KillScriptOutside", None, kill_script_outside::build),
     ("LowercaseTable", None, lowercase_table::build),
     ("ViewDepthInit", None, view_depth_init::build),
+    ("MorphOffsets", None, morph_offsets::build),
     ("MappedFileMessage", None, mapped_file_message::build),
     ("PresentFailure", None, present_failure::build),
     ("FullScreenFallback", None, full_screen_fallback::build),
