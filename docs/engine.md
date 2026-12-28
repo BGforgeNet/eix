@@ -26,6 +26,7 @@ key the game's default (on) stands. `Enabled` 0 does not turn it off.
 | TimerResolution | frame times snap to 15.6 ms on Windows 10 2004+ | 1 ms timer |
 | CastTargetGone | a cast whose target leaves the world crashes the server | the order ends |
 | SectorMapDuplicate | a unit enters the sector map twice when its order targets itself (a walking unit casting a spell on itself), a lever, door or gate changes state over it while it stands idle, a script's `SetCP` moves an object onto it while it stands idle, or a scale change finds it no free cell and kills it; once it is deleted, the AI can crash on the entry left behind | one entry, warning |
+| SectorMapReusedId | an object created under the id of one already in the world, as when a .mob file is loaded again or two share ids, leaves the old one in the sector map; once it is deleted, the AI can crash on its entry | the old object leaves the sector map and stops being updated, warning |
 | KillScriptOutside | `KillScript` outside a script writes through null (AntiCrash on) | reported, game goes on |
 | LowercaseTable | slow per-character lower-case conversion in parsing and lookups | cached; zone loads about 30 % faster |
 | ViewDepthInit | uninitialised depth can crash the draw sort on a first zone load | depth starts at 0 |

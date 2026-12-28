@@ -78,6 +78,9 @@ pub const CLASS_UNIT_CLIENT_SPECIFIC: u32 = 0x3D;
 /// [`EngineObjectVtable::class_id`] of a map object's server half (`CMapObjectServer`): `CMapObject::PackVitals`
 /// 0x50E970 packs the vitals only from such a companion.
 pub const CLASS_MAP_OBJECT_SERVER: u32 = 0x39;
+/// [`EngineObjectVtable::class_id`] of a magic trap (`CMagicTrap`), which never enters the sector map:
+/// `CWorldServer::RemoveObject` 0x59363B skips the map's `Remove` for it.
+pub const CLASS_MAGIC_TRAP: u32 = 0x61;
 
 impl EngineObject {
     /// Drops one reference through vtable slot 4, as `UnitAction::Reset` 0x54B245 releases its target.

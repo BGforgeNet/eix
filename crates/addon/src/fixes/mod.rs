@@ -37,6 +37,7 @@ mod present_failure;
 mod quest_sort;
 mod screenshot_row_padding;
 mod sector_map_duplicate;
+mod sector_map_reused_id;
 mod show_tutorial_default;
 mod smooth_camera;
 mod stream_fade_lock;
@@ -92,6 +93,7 @@ const FIXES: &[(&str, Option<Switch>, Build)] = &[
     ("TimerResolution", None, timer_resolution::build),
     ("CastTargetGone", None, cast_target_gone::build),
     ("SectorMapDuplicate", None, sector_map_duplicate::build),
+    ("SectorMapReusedId", None, sector_map_reused_id::build),
     ("KillScriptOutside", None, kill_script_outside::build),
     ("LowercaseTable", None, lowercase_table::build),
     ("ViewDepthInit", None, view_depth_init::build),

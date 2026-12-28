@@ -7,6 +7,8 @@
 - [SectorMapDuplicate](docs/engine.md#fixes) fixes a crash after a unit that cast a spell on itself while walking is deleted,
   such as a looted corpse. The same holds for a unit that stood idle while a lever, door or gate changed state over it
   or a script moved an object onto it, and for a unit a scale change killed for lack of a free cell.
+- [SectorMapReusedId](docs/engine.md#fixes) fixes a crash after an object is created under the id of one already in
+  the zone, as when a .mob file is loaded again or two .mob files share ids: the old object leaves the AI's maps.
 
 ## 0.3.2
 

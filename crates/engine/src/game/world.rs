@@ -530,7 +530,27 @@ const _: () = {
 /// The server world's map objects (`CWorldServer` +0x12DA0: `UpdateUnits` 0x58D76B walks it).
 pub const SERVER_OBJECTS: Global<ObjectMap> = Global::at(eix_sites::DATA_7AFF60.offset(0x1_2DA0));
 
+/// The server world's update map (`CWorldServer` +0x104): the objects `UpdateUnits` 0x58D670 updates each tick,
+/// by id. `AddToUpdateMap` 0x58D5D0 enters an object, `RemoveObject` 0x593661 takes its id out.
+pub const UPDATE_MAP: Global<ObjectMap> = Global::at(eix_sites::DATA_7AFF60.offset(0x104));
+
 impl ObjectMap {
+    /// Takes `id` out of the map; the object it held, or null when it held none: `ObjectTable::RemoveKey` 0x599A80
+    /// (thiscall, the id by pointer, `ret 4`), as `CWorldServer::RemoveObject` 0x593661 calls it.
+    ///
+    /// # Safety
+    /// `this` must be one of the server world's constructed object maps, on the game's thread.
+    pub unsafe fn remove_key(this: *mut Self, id: i32) -> *mut MapObject {
+        // SAFETY: 0x599A80 is `CMapObject* __thiscall (const int*)`.
+        let f = unsafe {
+            code::<unsafe extern "thiscall" fn(*mut Self, *const i32) -> *mut MapObject>(
+                eix_sites::OBJECT_TABLE_REMOVE_KEY,
+            )
+        };
+        // SAFETY: the caller guarantees the map and the thread; the id outlives the call.
+        unsafe { f(this, &id) }
+    }
+
     /// The nodes in bucket order, each bucket's chain in turn, as the game's iterator (0x59C020, 0x59B7D0) visits
     /// them. Each step reads the map, so the caller must not change it while it walks.
     ///
