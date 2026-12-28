@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- [SectorMapDuplicate](docs/engine.md#fixes) fixes a crash after a unit that cast a spell on itself while walking is deleted,
+  such as a looted corpse.
+
 ## 0.3.2
 
 ### Added

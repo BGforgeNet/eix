@@ -219,6 +219,24 @@ impl SectorMap {
         // SAFETY: the caller guarantees the map, the list and the thread.
         unsafe { f(this, point, list, radius) }
     }
+
+    /// Takes `object`'s first entry off the map; whether there was one: `CSectorMap::Remove` 0x5C1010 (thiscall,
+    /// `ret 4`). It looks in the sector the object's last `Add` stored (+0x1B8, +0x1BC); the object's constructor
+    /// and every removal store -1 there, which names sector 0, so an object off the map finds nothing.
+    ///
+    /// # Safety
+    /// The process must be a supported game.exe, on the game's thread; `this` a constructed map and `object` a live
+    /// map object.
+    pub unsafe fn remove(this: *mut Self, object: *mut MapObject) -> bool {
+        // SAFETY: 0x5C1010 is `bool __thiscall (CMapObject*)`; the result is in AL alone.
+        let f = unsafe {
+            code::<unsafe extern "thiscall" fn(*mut Self, *mut MapObject) -> u8>(
+                eix_sites::C_SECTOR_MAP_REMOVE,
+            )
+        };
+        // SAFETY: the caller guarantees the map, the object and the thread.
+        unsafe { f(this, object) != 0 }
+    }
 }
 
 /// The server world's own calls; `this` is always [`SERVER_WORLD`].

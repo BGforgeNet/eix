@@ -25,6 +25,7 @@ key the game's default (on) stands. `Enabled` 0 does not turn it off.
 | HeapPadding | heap overruns crash under Wine (lobby, shops, looting) | blocks padded (about 14 % more heap) |
 | TimerResolution | frame times snap to 15.6 ms on Windows 10 2004+ | 1 ms timer |
 | CastTargetGone | a cast whose target leaves the world crashes the server | the order ends |
+| SectorMapDuplicate | a unit whose order targets itself, such as a walking unit casting a spell on itself, enters the sector map twice; once it is deleted, the AI can crash on the entry left behind | one entry, warning |
 | KillScriptOutside | `KillScript` outside a script writes through null (AntiCrash on) | reported, game goes on |
 | LowercaseTable | slow per-character lower-case conversion in parsing and lookups | cached; zone loads about 30 % faster |
 | ViewDepthInit | uninitialised depth can crash the draw sort on a first zone load | depth starts at 0 |

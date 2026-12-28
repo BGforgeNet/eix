@@ -36,6 +36,7 @@ mod point_light_overflow;
 mod present_failure;
 mod quest_sort;
 mod screenshot_row_padding;
+mod sector_map_duplicate;
 mod show_tutorial_default;
 mod smooth_camera;
 mod stream_fade_lock;
@@ -90,6 +91,7 @@ const FIXES: &[(&str, Option<Switch>, Build)] = &[
     ("HeapPadding", None, heap_padding::build),
     ("TimerResolution", None, timer_resolution::build),
     ("CastTargetGone", None, cast_target_gone::build),
+    ("SectorMapDuplicate", None, sector_map_duplicate::build),
     ("KillScriptOutside", None, kill_script_outside::build),
     ("LowercaseTable", None, lowercase_table::build),
     ("ViewDepthInit", None, view_depth_init::build),
