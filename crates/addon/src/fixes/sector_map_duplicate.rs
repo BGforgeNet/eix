@@ -1,9 +1,21 @@
 //! SectorMapDuplicate: `CSectorMap::Add` 0x5C0DF0 takes the object's old entry off the map first, where the game
-//! appended a second one. Add never looks for an entry, and two approach steps call it on a target they took off
-//! the map around a path search (`Remove` 0x54D654, path 0x54D6A8, `Add` 0x54D6BE; 0x54E828, 0x54E877,
-//! 0x54E8A3), while the path search takes the walker off and puts it back itself (0x5BB3D5, then 0x5BB3F4 and the
-//! other exits). A unit whose order targets itself, such as a walking unit casting on itself, ends up there twice;
-//! deleting it removes one entry, and the other points at freed memory for the AI's next sector query.
+//! appended a second one. Add never looks for an entry, and callers that take an object off the map, call code that
+//! takes it off and puts it back itself, then put it back again, list it twice:
+//!
+//! - two approach steps, around a path search (`Remove` 0x54D654, path 0x54D6A8, `Add` 0x54D6BE; 0x54E828,
+//!   0x54E877, 0x54E8A3) that takes the walker off and puts it back (0x5BB3D5, then 0x5BB3F4 and the other exits):
+//!   a unit whose order targets itself, such as a walking unit casting on itself;
+//! - `Lever::SetState` 0x52B7A0, which lifts the units around it (0x52B91D), resyncs a unit it moves
+//!   (`ResyncWithUnit` 0x554450, whose `SetStanding(0)` 0x5467B0 removes and adds a unit that stood idle) and puts
+//!   them back (0x52BA6E): a lever, door or gate changing state over an idle unit;
+//! - the script command `SetCP` on an object that is no unit, which lifts the units around the object's new place
+//!   (0x4B8E0C), resyncs those it moves (`ResyncWithUnit` 0x4B8EB4) and puts them back (0x4B8EBF): a prop moved
+//!   onto idle units;
+//! - `CUnitServer::Resettle` 0x553260 (0x55328D, 0x55331B), when a scale change finds no free cell and its lethal
+//!   hit (0x55330F) runs `SetDead(1)` 0x546720, which removes and adds the unit.
+//!
+//! Deleting the object removes one entry, and the other points at freed memory for the AI's next sector query.
+//! Taking the old entry off inside Add covers the setters' own Add as well as the callers'.
 #![expect(
     unsafe_code,
     reason = "calls the game's sector-map Remove and the original Add for the object the game passes"

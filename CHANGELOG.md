@@ -5,7 +5,8 @@
 ### Fixed
 
 - [SectorMapDuplicate](docs/engine.md#fixes) fixes a crash after a unit that cast a spell on itself while walking is deleted,
-  such as a looted corpse.
+  such as a looted corpse. The same holds for a unit that stood idle while a lever, door or gate changed state over it
+  or a script moved an object onto it, and for a unit a scale change killed for lack of a free cell.
 
 ## 0.3.2
 
