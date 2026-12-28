@@ -9,6 +9,9 @@
 
 ### Fixed
 
+- Scripts that pass the arguments SpellAddon's [script interface options](docs/spelladdon.md#script-interfaces) add,
+  such as `Cast(unit, x, y, spell, target)` with `castscripttrans=2`, now load instead of failing with "Too much
+  parameters".
 - [SectorMapDuplicate](docs/engine.md#fixes) fixes a crash after a unit that cast a spell on itself while walking is deleted,
   such as a looted corpse. The same holds for a unit that stood idle while a lever, door or gate changed state over it
   or a script moved an object onto it, and for a unit a scale change killed for lack of a free cell.

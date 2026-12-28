@@ -7,6 +7,8 @@
 //! table point at the copy. The evaluators (`CalcFloat`, `CalcObject`, `CalcGroup`, `ScriptRun::Execute` and the
 //! game's unused string evaluator 0x4B5650, which the rewritten `CalcParameters` calls for string arguments) look the
 //! id up before their own switch; a handler that declines (`Random` with one argument) leaves the game's code to run.
+//! SpellAddon changes signatures in the game's table after the copy is made; the copy takes them when SpellAddon's
+//! start is over ([`follow_game_signatures`]), so the parser accepts the changed arguments.
 #![expect(
     unsafe_code,
     reason = "reading script commands' arguments and writing their results in game memory"
@@ -18,7 +20,7 @@ mod text;
 mod units;
 
 use std::ffi::{CStr, c_void};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use eix_core::script::{self, SignatureStep};
 use eix_engine::game::mfc::{self, GameString};
@@ -124,6 +126,158 @@ const RECORDS: [(&CStr, &CStr, Handler); 71] = [
     (c"GSGetIniNumber", c"Fsssf", commands::gs_get_ini_number),
     (c"GSGetIniString", c"Sssss", commands::gs_get_ini_string),
 ];
+
+/// A keyword entry's two signature pointers: a function's and a command's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Signatures {
+    function: usize,
+    command: usize,
+}
+
+impl Signatures {
+    fn of(k: &ScriptKeyword) -> Self {
+        Self {
+            function: k.function as usize,
+            command: k.command as usize,
+        }
+    }
+}
+
+/// A game keyword as the copy took it: the game's signatures then, the copy's, and whether a record replaced the
+/// game's in the copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Taken {
+    game: Signatures,
+    copy: Signatures,
+    record: bool,
+}
+
+impl Taken {
+    /// A game keyword the copy holds as the game does.
+    fn same(signatures: Signatures) -> Self {
+        Self {
+            game: signatures,
+            copy: signatures,
+            record: false,
+        }
+    }
+}
+
+/// What a game keyword's entry in the copy does about the game's entry now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Follow {
+    /// The game's entry holds what the copy took.
+    Same,
+    /// The game's entry changed: the copy takes its signatures.
+    Take(Signatures),
+    /// A record replaced the game's signatures, so the record's stay, as when the game's entry changes before the
+    /// copy is made.
+    KeepRecord(Signatures),
+    /// The copy's entry no longer holds what it took, so it is left alone.
+    CopyChanged(Signatures),
+}
+
+/// The copy's entry for a game keyword taken as `taken`, given the game's entry now (`game`) and the copy's (`copy`).
+fn follow(taken: Taken, game: Signatures, copy: Signatures) -> Follow {
+    if game == taken.game {
+        Follow::Same
+    } else if taken.record {
+        Follow::KeepRecord(game)
+    } else if copy != taken.copy {
+        Follow::CopyChanged(game)
+    } else {
+        Follow::Take(game)
+    }
+}
+
+/// The copy the parser reads (its address) and each game keyword as the copy took it, in the game's order.
+#[derive(Debug)]
+struct Copy {
+    table: usize,
+    taken: Vec<Taken>,
+}
+
+static COPY: Mutex<Option<Copy>> = Mutex::new(None);
+
+/// A static C string at `at` as text, or `-` for null.
+///
+/// # Safety
+/// A non-null `at` must point at a NUL-terminated string.
+unsafe fn text(at: usize) -> String {
+    if at == 0 {
+        return "-".to_owned();
+    }
+    // SAFETY: the caller vouches for the string.
+    eix_engine::win::ansi_text(unsafe { CStr::from_ptr(at as *const _) }.to_bytes())
+}
+
+/// Gives the copy the signatures SpellAddon changed in the game's table after the copy was made (`castscripttrans`
+/// re-signs `Cast`, for one); a record's signatures stay. Runs on the game's thread when SpellAddon's start is over,
+/// before any script is parsed; without the copy (the group off) there is nothing to do.
+pub(crate) fn follow_game_signatures() {
+    let mut copy = COPY.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(copy) = copy.as_mut() else {
+        return;
+    };
+    let table = copy.table as *mut ScriptKeyword;
+    for (i, taken) in copy.taken.iter_mut().enumerate() {
+        // SAFETY: the game's table had `taken.len()` entries before its end when the copy was made; it is static.
+        let game = unsafe { SCRIPT_KEYWORDS.as_ptr().wrapping_add(i).read() };
+        let entry = table.wrapping_add(i);
+        // SAFETY: the copy, leaked for the process, holds the game's entries first; only the game's thread uses it.
+        let now = unsafe { entry.read() };
+        // SAFETY: a live entry's name is a NUL-terminated static string.
+        let name = unsafe { text(game.name as usize) };
+        let to = |s: Signatures| {
+            // SAFETY: the game's signatures are NUL-terminated static strings or null.
+            let f = unsafe { text(s.function) };
+            // SAFETY: as above.
+            let c = unsafe { text(s.command) };
+            format!("function {f}, command {c}")
+        };
+        match follow(*taken, Signatures::of(&game), Signatures::of(&now)) {
+            Follow::Same => {}
+            Follow::Take(s) => {
+                // SAFETY: as for `now`.
+                unsafe {
+                    entry.write(ScriptKeyword {
+                        function: s.function as *const u8,
+                        command: s.command as *const u8,
+                        ..now
+                    });
+                }
+                *taken = Taken::same(s);
+                log::info(
+                    "scripts",
+                    &format!("{name} takes the game table's signatures: {}", to(s)),
+                    "AddNewScriptCommands",
+                );
+            }
+            Follow::KeepRecord(s) => {
+                taken.game = s;
+                log::warn(
+                    "scripts",
+                    &format!(
+                        "{name} keeps the addon's signatures; the game table's ({}) are not taken",
+                        to(s)
+                    ),
+                    "AddNewScriptCommands",
+                );
+            }
+            Follow::CopyChanged(s) => {
+                taken.game = s;
+                log::warn(
+                    "scripts",
+                    &format!(
+                        "{name}: the copied entry was changed, so the game table's signatures ({}) are not taken",
+                        to(s)
+                    ),
+                    "AddNewScriptCommands",
+                );
+            }
+        }
+    }
+}
 
 /// The handler of each id, from the table's build.
 static HANDLERS: OnceLock<Vec<Option<Handler>>> = OnceLock::new();
@@ -601,11 +755,15 @@ const LOAD: (Site, [u8; 6]) = (
     [0x64, 0xA1, 0x00, 0x00, 0x00, 0x00],
 );
 
-/// The game's keywords, then the records, as the original builds the table; and each id's handler.
+/// The table, each id's handler, and each game keyword as the table took it.
+type Built = (Vec<ScriptKeyword>, Vec<Option<Handler>>, Vec<Taken>);
+
+/// The game's keywords, then the records, as the original builds the table; each id's handler; and each game keyword
+/// as the table took it.
 ///
 /// # Safety
 /// The process must be a supported game.exe before WinMain: the game's keyword table is read in place.
-unsafe fn build_table() -> Result<(Vec<ScriptKeyword>, Vec<Option<Handler>>), String> {
+unsafe fn build_table() -> Result<Built, String> {
     let mut table = Vec::with_capacity(300);
     let mut at = SCRIPT_KEYWORDS.as_ptr();
     loop {
@@ -617,10 +775,14 @@ unsafe fn build_table() -> Result<(Vec<ScriptKeyword>, Vec<Option<Handler>>), St
         table.push(k);
         at = at.wrapping_add(1);
     }
+    let mut taken: Vec<Taken> = table
+        .iter()
+        .map(|k| Taken::same(Signatures::of(k)))
+        .collect();
     let mut handlers: Vec<Option<Handler>> = vec![None; FIRST_NEW_ID as usize + RECORDS.len()];
     for (index, (name, signature, handler)) in RECORDS.iter().enumerate() {
         let function = script::is_function_signature(signature.to_bytes());
-        let existing = table.iter_mut().find(|k| {
+        let existing = table.iter().position(|k| {
             // SAFETY: every entry's name is a NUL-terminated static string.
             script::same_name(
                 unsafe { CStr::from_ptr(k.name.cast()) }.to_bytes(),
@@ -628,13 +790,18 @@ unsafe fn build_table() -> Result<(Vec<ScriptKeyword>, Vec<Option<Handler>>), St
             )
         });
         let id = match existing {
-            Some(k) if k.id < FIRST_NEW_ID => {
+            Some(i) if table[i].id < FIRST_NEW_ID => {
+                let k = &mut table[i];
                 k.function = core::ptr::null();
                 k.command = core::ptr::null();
                 if function {
                     k.function = signature.as_ptr().cast();
                 } else {
                     k.command = signature.as_ptr().cast();
+                }
+                if let Some(t) = taken.get_mut(i) {
+                    t.copy = Signatures::of(k);
+                    t.record = true;
                 }
                 k.id
             }
@@ -668,17 +835,20 @@ unsafe fn build_table() -> Result<(Vec<ScriptKeyword>, Vec<Option<Handler>>), St
         function: core::ptr::null(),
         command: core::ptr::null(),
     });
-    Ok((table, handlers))
+    Ok((table, handlers, taken))
 }
 
 pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
     report::init(&setup.options);
     let _ = MOD_DIR.set(setup.mod_dir.clone());
     // SAFETY: groups are built before WinMain, in a supported build (checked before the WinMain hook).
-    let (table, handlers) = unsafe { build_table() }?;
-    let table: &'static [ScriptKeyword] = Box::leak(table.into_boxed_slice());
-    let address = table.as_ptr() as usize;
+    let (table, handlers, taken) = unsafe { build_table() }?;
+    let address = Box::leak(table.into_boxed_slice()).as_mut_ptr() as usize;
     let _ = HANDLERS.set(handlers);
+    *COPY.lock().unwrap_or_else(PoisonError::into_inner) = Some(Copy {
+        table: address,
+        taken,
+    });
     let label = |n: usize| format!("AddNewScriptCommands #{n}");
     let mut out = vec![Labelled {
         label: label(0),
@@ -758,6 +928,41 @@ mod tests {
             );
         }
         assert_eq!(documented.len(), RECORDS.len());
+    }
+
+    /// SpellAddon's `castscripttrans` re-signs `Cast` after the copy is made: the copy takes the new signature, once.
+    #[test]
+    fn the_copy_follows_the_game_tables_changes() {
+        let off = Signatures {
+            function: 0,
+            command: eix_sites::DATA_78D5E0.ru(),
+        };
+        let offfo = Signatures {
+            function: 0,
+            command: eix_sites::GAME_BUFFER_READ_PAST_END__8A.ru(),
+        };
+        let cast = Taken::same(off);
+        assert_eq!(follow(cast, off, off), Follow::Same);
+        assert_eq!(follow(cast, offfo, off), Follow::Take(offfo));
+        assert_eq!(follow(Taken::same(offfo), offfo, offfo), Follow::Same);
+        // A record keeps its own signature: no word while the game's entry is unchanged, and the game's change is
+        // not taken. A copied entry someone else changed is left alone.
+        let s = Signatures {
+            function: 0,
+            command: eix_sites::DATA_78BBD0.ru(),
+        };
+        let record = Taken {
+            game: off,
+            copy: s,
+            record: true,
+        };
+        assert_eq!(follow(record, off, s), Follow::Same);
+        assert_eq!(follow(record, offfo, s), Follow::KeepRecord(offfo));
+        let other = Signatures {
+            function: 0,
+            command: eix_sites::DATA_78D34C.ru(),
+        };
+        assert_eq!(follow(cast, offfo, other), Follow::CopyChanged(offfo));
     }
 
     #[test]

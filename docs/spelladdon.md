@@ -246,6 +246,11 @@ These options change existing commands/functions, including their argument lists
 with its INI. Defaults are 0. Except where shown otherwise, the active value is 1 and the section is `[gameplay]`.
 Numbers used as integer indices, styles or IDs are rounded with the game's floating-point rounding mode.
 
+Scripts accept the changed argument lists whether [`AddNewScriptCommands`](addon.md#automatic-groups) is on or off.
+With it on, scripts are parsed with that group's copy of the game's keyword list, made before SpellAddon starts, and
+eix gives the copy SpellAddon's changes. The original changes only the game's list, so there a script that passes the
+new arguments, such as `Cast(unit, x, y, spell, target)`, fails to load with "Too much parameters".
+
 | Key | Interface and effect | eix |
 |---|---|---|
 | `[speed] gsgetvar` | `GSGetVar(player, name)` returns difficulty for names beginning `Diff`, and update period when characters 4-7 (zero-based) are `peed`, such as `SetSpeed`. | fixed: reads the variable's name before freeing it |

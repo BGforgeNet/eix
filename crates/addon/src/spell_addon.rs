@@ -1,5 +1,5 @@
 //! The built-in SpellAddon (crate `spelladdon`): its hook on the sound system's start, installed before WinMain,
-//! and its log lines in addon.log.
+//! its log lines in addon.log, and AddNewScriptCommands' keyword table following the signatures it changes.
 
 use spelladdon::Level;
 
@@ -19,7 +19,12 @@ fn write(level: Level, subsystem: &str, message: &str, at: &str) {
 pub(crate) fn install(token: &BeforeWinMain, mod_dir: &[u8]) {
     let mut site = None;
     let report = token.apply("SpellAddon", || {
-        let w = spelladdon::hook(mod_dir, write, crate::groups::applied_write)?;
+        let w = spelladdon::hook(
+            mod_dir,
+            write,
+            crate::groups::applied_write,
+            crate::groups::follow_game_signatures,
+        )?;
         site = Some((w.site(), w.size()));
         Ok(vec![w])
     });

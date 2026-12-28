@@ -20,7 +20,7 @@ mod types;
 
 pub use events::string_event_hook;
 use types::Setup;
-pub use types::{Earlier, Level, Log};
+pub use types::{After, Earlier, Level, Log};
 
 /// The call of `AIL_startup` in `CSoundManager`'s constructor: `call [0x73B7D4]`.
 const AIL_STARTUP_CALL: Site = eix_sites::C_SOUND_MANAGER_CONSTRUCT__22A;
@@ -31,6 +31,7 @@ static SETUP: OnceLock<Setup> = OnceLock::new();
 extern "C" fn on_sound_start(_: usize, _: &mut Context) {
     if let Some(setup) = SETUP.get() {
         startup::run(&setup.mod_dir, setup.log, setup.addon);
+        (setup.after)();
     }
 }
 
@@ -80,12 +81,18 @@ pub fn writes() -> Vec<(String, Write)> {
 /// The write that runs SpellAddon just before the sound system starts; the caller applies it before WinMain.
 ///
 /// `mod_dir` is the mod folder in the ANSI code page, ending in `\`, or empty without a mod; `addon` looks up
-/// addon.dll's writes, made before.
-pub fn hook(mod_dir: &[u8], log: Log, addon: Earlier) -> Result<SiteWrite, HookError> {
+/// addon.dll's writes, made before; `after` runs when SpellAddon's start is over.
+pub fn hook(
+    mod_dir: &[u8],
+    log: Log,
+    addon: Earlier,
+    after: After,
+) -> Result<SiteWrite, HookError> {
     let _ = SETUP.set(Setup {
         mod_dir: mod_dir.to_vec(),
         log,
         addon,
+        after,
     });
     hook::context_hook(
         AIL_STARTUP_CALL,

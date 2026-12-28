@@ -21,10 +21,15 @@ pub type Log = fn(Level, &str, &str, &str);
 /// original's copy does.
 pub type Earlier = fn(Site) -> Option<Vec<u8>>;
 
+/// Runs once SpellAddon's start is over, whatever it applied: the addon's copies of game tables SpellAddon changes
+/// take the changes then.
+pub type After = fn();
+
 /// What the hook needs when it runs.
 #[derive(Debug)]
 pub(crate) struct Setup {
     pub(crate) mod_dir: Vec<u8>,
     pub(crate) log: Log,
     pub(crate) addon: Earlier,
+    pub(crate) after: After,
 }

@@ -13,6 +13,8 @@ use crate::game::BeforeWinMain;
 use crate::log;
 use crate::setup::Setup;
 
+pub(crate) use add_new_script_commands::follow_game_signatures;
+
 mod add_new_console_commands;
 mod add_new_script_commands;
 mod allow_script_args_in_loops;
