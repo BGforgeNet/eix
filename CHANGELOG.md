@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- [SectorMapCheck](docs/engine.md#debug-checks), a debug check in eix.ini's new [`[Debug]`](docs/eix-ini.md#debug)
+  section, off by default: logs and unlinks a unit's sector-map entries left after its removal or a zone reset.
+
 ### Fixed
 
 - [SectorMapDuplicate](docs/engine.md#fixes) fixes a crash after a unit that cast a spell on itself while walking is deleted,

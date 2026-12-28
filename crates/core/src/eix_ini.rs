@@ -1,5 +1,5 @@
-//! eix.ini, eix's own settings in the mod folder (`docs/eix-ini.md`): `[EngineFixes]`, `[AutoPause]`, `[Music]` and
-//! `[Encumbrance]`.
+//! eix.ini, eix's own settings in the mod folder (`docs/eix-ini.md`): `[EngineFixes]`, `[AutoPause]`, `[Music]`,
+//! `[Encumbrance]` and `[Debug]`.
 
 use crate::auto_pause::{self, Limits, Triggers};
 use crate::encumbrance;
@@ -73,6 +73,17 @@ pub struct Music {
     pub flac: bool,
 }
 
+/// The section of [`DebugChecks`].
+pub const DEBUG_SECTION: &str = "Debug";
+
+/// `[Debug]`: checks for finding engine defects, off by default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DebugChecks {
+    /// `SectorMapCheck`: nonzero looks for a deleted unit's entries left in the sector map after each removal and
+    /// zone reset, logs them and takes them out. Default 0.
+    pub sector_map_check: u32,
+}
+
 /// Everything eix.ini sets; a missing file or key takes the defaults.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EixIni {
@@ -84,6 +95,8 @@ pub struct EixIni {
     pub music: Music,
     /// `[Encumbrance]`.
     pub encumbrance: encumbrance::Settings,
+    /// `[Debug]`.
+    pub debug: DebugChecks,
 }
 
 impl Default for EixIni {
@@ -126,12 +139,16 @@ impl EixIni {
             load(encumbrance::RUN_DRAIN_KEY, d.run_drain),
         );
         warnings.extend(more);
+        let debug = DebugChecks {
+            sector_map_check: int(DEBUG_SECTION, "SectorMapCheck", 0).cast_unsigned(),
+        };
         (
             Self {
                 fixes,
                 auto_pause,
                 music,
                 encumbrance,
+                debug,
             },
             warnings,
         )
@@ -289,6 +306,18 @@ mod tests {
         assert!(!with("Music", "Flac", 0).music.flac);
         assert!(with("Music", "Flac", 2).music.flac);
         assert!(with(FIXES_SECTION, "Flac", 0).music.flac);
+    }
+
+    #[test]
+    fn the_sector_map_check_is_off_unless_its_key_is_set() {
+        assert_eq!(EixIni::default().debug.sector_map_check, 0);
+        assert_eq!(with("Debug", "SectorMapCheck", 1).debug.sector_map_check, 1);
+        assert_eq!(
+            with(FIXES_SECTION, "SectorMapCheck", 1)
+                .debug
+                .sector_map_check,
+            0
+        );
     }
 
     #[test]

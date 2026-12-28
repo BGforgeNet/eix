@@ -7,7 +7,7 @@ use core::ffi::CStr;
 use core::mem::offset_of;
 
 use super::item::Item;
-use super::mfc::{GameString, PtrList};
+use super::mfc::{GameString, PtrList, PtrListNode};
 use super::object::{EngineObject, Vector3};
 use super::player::Player;
 use super::unit::{MapObject, Unit};
@@ -186,18 +186,82 @@ pub const OBJECT_MAP: Global<ObjectMap> = Global::at(eix_sites::DATA_7C2CD0);
 /// The server world's sector map (its +0x294), which object placement asks (`UnitSpecApply` 0x46C4ED).
 pub const SECTOR_MAP: Global<SectorMap> = Global::at(eix_sites::DATA_7B01F4);
 
-/// `CSectorMap`; opaque.
+/// `CSectorMap`: the AI map's grid of sectors, each listing the objects in it; never held by value.
 #[repr(C)]
 #[derive(Debug)]
 pub struct SectorMap {
-    _opaque: [u8; 0],
+    _unknown0: [u8; 0x14],
+    /// The sectors, row by row: the data of the sector array at +0x10, which `CSectorMap::Remove` 0x5C105E indexes.
+    sectors: *mut Sector,
+    /// The number of sectors: the array's size, which `CSectorMap::DestructSectors` 0x599330 walks.
+    sector_count: i32,
 }
 
 const _: () = {
-    assert!(offset_of!(SectorMap, _opaque) == 0x0);
+    assert!(offset_of!(SectorMap, _unknown0) == 0x0);
+    assert!(offset_of!(SectorMap, sectors) == 0x14);
+    assert!(offset_of!(SectorMap, sector_count) == 0x18);
 };
 
+/// A sector of the [`SectorMap`] (0x54 bytes, `DestructSectors` 0x599379 steps by it).
+#[repr(C)]
+#[derive(Debug)]
+pub struct Sector {
+    _vtable: usize,
+    /// The objects in it that are no units: `CSectorMap::Remove` 0x5C1109 searches it for one.
+    pub objects: PtrList,
+    /// The units in it: `Remove` 0x5C1075 searches it for a unit.
+    pub units: PtrList,
+    _unknown3c: [u8; 0x54 - 0x3C],
+}
+
+const _: () = {
+    assert!(offset_of!(Sector, _vtable) == 0x0);
+    assert!(offset_of!(Sector, objects) == 0x4);
+    assert!(offset_of!(Sector, units) == 0x20);
+    assert!(offset_of!(Sector, _unknown3c) == 0x3C);
+    assert!(size_of::<Sector>() == 0x54);
+};
+
+/// A unit entry of the [`SectorMap`]: the list that holds it and its node.
+#[derive(Debug, Clone, Copy)]
+pub struct UnitEntry {
+    /// The sector's unit list.
+    pub list: *mut PtrList,
+    /// The entry's node.
+    pub node: *mut PtrListNode,
+}
+
 impl SectorMap {
+    /// Every unit entry of every sector, in sector order. The walk reads no unit, so a freed unit's entry is safe to
+    /// list.
+    ///
+    /// # Safety
+    /// `this` must be the constructed server map, on the game's thread, unchanged while the result is used.
+    pub unsafe fn unit_entries(this: *mut Self) -> alloc::vec::Vec<UnitEntry> {
+        // SAFETY: the caller guarantees a constructed map.
+        let map = unsafe { &*this };
+        let (sectors, count) = (map.sectors, map.sector_count);
+        let mut out = alloc::vec::Vec::new();
+        if sectors.is_null() {
+            return out;
+        }
+        for i in 0..usize::try_from(count).unwrap_or(0) {
+            // SAFETY: `i` lies inside the sector array.
+            let sector = unsafe { sectors.add(i) };
+            // SAFETY: a constructed sector of the array.
+            let list = unsafe { &raw mut (*sector).units };
+            // SAFETY: a constructed sector's list.
+            let mut node = unsafe { (*list).head };
+            while !node.is_null() {
+                out.push(UnitEntry { list, node });
+                // SAFETY: a live node of the list.
+                node = unsafe { (*node).next };
+            }
+        }
+        out
+    }
+
     /// Appends the objects within `radius` of `point` to `list`: `CSectorMap::FindUnitsInRadius` 0x5C0BD0 (thiscall,
     /// the point, the list and the radius on the stack, `ret 0xC`).
     ///

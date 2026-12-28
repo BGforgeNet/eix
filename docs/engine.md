@@ -1,8 +1,9 @@
 # Fixes and features
 
 eix's own changes to game.exe, beside the originals' features: [fixes](#fixes) of defects that the original
-addon.dll and SpellAddon leave, and [features](#features). The engine fixes and game options use [eix.ini](eix-ini.md);
-the `ShowTutorialDefault` option is read from the mod's `config.reg`.
+addon.dll and SpellAddon leave, [debug checks](#debug-checks) and [features](#features). The engine fixes, game
+options and debug checks use [eix.ini](eix-ini.md); the `ShowTutorialDefault` option is read from the mod's
+`config.reg`.
 
 ## Fixes
 
@@ -56,6 +57,16 @@ key the game's default (on) stands. `Enabled` 0 does not turn it off.
 | LoadFailureLeaks | a failed read and two failed texture loads leak | freed |
 | TruncatedScript | a script ending mid-statement crashes or hangs the game | "Unexpected end of file" |
 | VertexLighting | 3DfpFPU.dll lights vertices in slow x87 code | SSE, four at a time, same colours bit for bit, also with Universal Mod's um-engine.dll |
+
+### Debug checks
+
+Checks that look for engine defects while the game runs. Each is off by default and has its own key in
+[eix.ini](eix-ini.md#debug)'s `[Debug]` section; `[EngineFixes] Enabled` 0 does not turn them off. addon.log lists
+each under `fixes` and logs its first 16 findings as warnings.
+
+| Check | Finds | Does |
+|---|---|---|
+| SectorMapCheck | a unit's entries left in the sector map after the unit is removed, and any unit entry left after a zone is reset (a zone reset removes every object) | unlinks each entry, warning |
 
 ## Features
 

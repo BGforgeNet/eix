@@ -73,3 +73,12 @@ RunDrain=100
 | Key | Value |
 |---|---|
 | `Flac` | 1 (default): a track plays from its `.flac` when there is one ([FLAC music](engine.md#flac-music)); 0: only the game's own stream code runs |
+
+## Debug
+
+[Debug checks](engine.md#debug-checks) for engine defects, all off by default. A check costs time where it looks,
+so leave it off for play.
+
+| Key | Value |
+|---|---|
+| `SectorMapCheck` | 1: after each removal of an object and each zone reset, look for unit entries the sector map kept, log them and unlink them; 0 (default): off |

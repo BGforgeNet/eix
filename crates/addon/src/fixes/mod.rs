@@ -2,7 +2,7 @@
 //! (`docs/engine.md`). None writes a site a SpellAddon feature patches: SpellAddon applies later, and a
 //! feature that found our bytes would be left out. A fix a player can see has a setting of its own in eix.ini's
 //! `[EngineFixes]` that turns it off; `Enabled` = 0 there leaves them all out, but not the mod settings
-//! ([`MOD_SETTINGS`]).
+//! ([`MOD_SETTINGS`]) nor the debug checks ([`DEBUG_CHECKS`]).
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -36,6 +36,7 @@ mod point_light_overflow;
 mod present_failure;
 mod quest_sort;
 mod screenshot_row_padding;
+mod sector_map_check;
 mod sector_map_duplicate;
 mod sector_map_reused_id;
 mod sector_map_zone_reset;
@@ -183,15 +184,25 @@ const MOD_SETTINGS: &[(&str, Option<Switch>, Build)] = &[(
     show_tutorial_default::build,
 )];
 
-/// The fixes, unless `[EngineFixes] Enabled` is 0, then the mod settings, in the order they apply.
+/// Checks for engine defects, each off unless eix.ini's `[Debug]` sets it: a check also looks at the game without the
+/// fixes, so `[EngineFixes] Enabled` = 0 leaves them on.
+const DEBUG_CHECKS: &[(&str, Option<Switch>, Build)] = &[(
+    "SectorMapCheck",
+    Some(sector_map_check::off),
+    sector_map_check::build,
+)];
+
+/// The fixes, unless `[EngineFixes] Enabled` is 0, then the mod settings and the debug checks, in the order they
+/// apply.
 fn selected(
     engine_fixes: u32,
 ) -> impl Iterator<Item = &'static (&'static str, Option<Switch>, Build)> {
     let fixes: &[_] = if engine_fixes == 0 { &[] } else { FIXES };
-    fixes.iter().chain(MOD_SETTINGS)
+    fixes.iter().chain(MOD_SETTINGS).chain(DEBUG_CHECKS)
 }
 
-/// Applies every fix whose switch is not 0, unless `[EngineFixes] Enabled` is 0, and the mod settings the mod sets.
+/// Applies every fix whose switch is not 0, unless `[EngineFixes] Enabled` is 0, the mod settings the mod sets and the
+/// debug checks eix.ini turns on.
 pub(crate) fn run(token: &BeforeWinMain, setup: &Setup) {
     if setup.options.eix.fixes.engine_fixes == 0 {
         log::info("fixes", "[EngineFixes] Enabled is 0: no fix applied", "");
@@ -274,15 +285,27 @@ mod tests {
     }
 
     #[test]
-    fn engine_fixes_0_leaves_only_the_mod_settings() {
-        assert_eq!(names(0), ["ShowTutorialDefault"]);
+    fn every_debug_check_is_documented() -> Result<(), &'static str> {
+        let mut registered: Vec<_> = DEBUG_CHECKS.iter().map(|&(name, _, _)| name).collect();
+        registered.sort_unstable();
+        assert_eq!(registered, documented_names("| Check | Finds | Does |")?);
+        Ok(())
+    }
+
+    #[test]
+    fn engine_fixes_0_leaves_only_the_mod_settings_and_the_debug_checks() {
+        assert_eq!(names(0), ["ShowTutorialDefault", "SectorMapCheck"]);
     }
 
     #[test]
     fn the_mod_settings_apply_after_every_fix() {
         let all = names(1);
-        assert_eq!(all.len(), FIXES.len() + MOD_SETTINGS.len());
-        assert_eq!(all.last(), Some(&"ShowTutorialDefault"));
+        assert_eq!(
+            all.len(),
+            FIXES.len() + MOD_SETTINGS.len() + DEBUG_CHECKS.len()
+        );
+        assert_eq!(all[FIXES.len()], "ShowTutorialDefault");
+        assert_eq!(all.last(), Some(&"SectorMapCheck"));
         assert_eq!(all.first(), Some(&"HeapPadding"));
     }
 
@@ -303,7 +326,7 @@ mod tests {
                 build(&setup).unwrap_or_else(|e| panic!("{name}: {e:?}"))
             })
             .collect();
-        assert_eq!(built, FIXES.len() + MOD_SETTINGS.len());
+        assert_eq!(built, FIXES.len() + MOD_SETTINGS.len() + DEBUG_CHECKS.len());
         writes
     }
 

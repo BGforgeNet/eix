@@ -205,6 +205,23 @@ impl PtrList {
         unsafe { f(this) }
     }
 
+    /// Unlinks `node` and puts it on the list's free list, emptying the list when it was the last:
+    /// `PtrList::RemoveAt` 0x4050C0 (thiscall, `ret 4`), the unlink `CSectorMap::Remove` 0x5C10A3 inlines. It never
+    /// reads the node's element. The node's `next` then links the free list.
+    ///
+    /// # Safety
+    /// The process must be a supported game.exe, `this` a constructed list and `node` one of its nodes.
+    pub unsafe fn remove_at(this: *mut Self, node: *mut PtrListNode) {
+        // SAFETY: 0x4050C0 is `void __thiscall (POSITION)`.
+        let f = unsafe {
+            code::<unsafe extern "thiscall" fn(*mut Self, *mut PtrListNode)>(
+                eix_sites::PTR_LIST_REMOVE_AT,
+            )
+        };
+        // SAFETY: the caller guarantees the build, the list and the node.
+        unsafe { f(this, node) }
+    }
+
     /// Frees the nodes: `CList::~CList` 0x427830 (thiscall, plain `ret`).
     ///
     /// # Safety
