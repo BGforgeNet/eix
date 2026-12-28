@@ -81,4 +81,4 @@ so leave it off for play.
 
 | Key | Value |
 |---|---|
-| `SectorMapCheck` | 1: after each removal of an object and each zone reset, look for unit entries the sector map kept, log them and unlink them; 0 (default): off |
+| `SectorMapCheck` | 1: after each removal of a unit and each zone reset, look for unit entries the sector map kept, log them and unlink them; 0 (default): off |

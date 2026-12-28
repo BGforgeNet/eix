@@ -205,7 +205,11 @@ fn selected(
 /// debug checks eix.ini turns on.
 pub(crate) fn run(token: &BeforeWinMain, setup: &Setup) {
     if setup.options.eix.fixes.engine_fixes == 0 {
-        log::info("fixes", "[EngineFixes] Enabled is 0: no fix applied", "");
+        log::info(
+            "fixes",
+            "[EngineFixes] Enabled is 0: no fix applied; mod settings and debug checks apply as set",
+            "",
+        );
     }
     let mut tally = Tally::default();
     for &(name, switch, build) in selected(setup.options.eix.fixes.engine_fixes) {

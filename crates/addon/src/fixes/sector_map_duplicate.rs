@@ -45,7 +45,8 @@ static ORIGINAL_ADD: AtomicUsize = AtomicUsize::new(0);
 static WARNINGS: Warnings = Warnings::new("SectorMapDuplicate");
 
 extern "thiscall" fn sector_map_add(this: *mut SectorMap, object: *mut MapObject) -> u8 {
-    // SAFETY: the game passes its map and a live object, on its thread.
+    // SAFETY: the game passes its map and a live object, on its thread. Remove can unlink an entry and still return
+    // false (its footprint step failed); that entry is gone too, only unlogged.
     if unsafe { SectorMap::remove(this, object) } {
         // SAFETY: as above.
         let id = unsafe { (*object).transform.base.id };

@@ -284,9 +284,11 @@ impl SectorMap {
         unsafe { f(this, point, list, radius) }
     }
 
-    /// Takes `object`'s first entry off the map; whether there was one: `CSectorMap::Remove` 0x5C1010 (thiscall,
-    /// `ret 4`). It looks in the sector the object's last `Add` stored (+0x1B8, +0x1BC); the object's constructor
-    /// and every removal store -1 there, which names sector 0, so an object off the map finds nothing.
+    /// Takes `object`'s first entry off the map: `CSectorMap::Remove` 0x5C1010 (thiscall, `ret 4`). It looks in the
+    /// sector the object's last `Add` stored (+0x1B8, +0x1BC); without an entry there it returns false and changes
+    /// nothing. With one it unlinks it, clears the object's footprint and returns what that clearing returns
+    /// (0x5C119F), storing -1 in both fields only when it is true; so false can follow an unlink. The constructor
+    /// also stores -1, which names sector 0, where an object off the map has no entry.
     ///
     /// # Safety
     /// The process must be a supported game.exe, on the game's thread; `this` a constructed map and `object` a live
