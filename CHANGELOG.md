@@ -9,6 +9,8 @@
   or a script moved an object onto it, and for a unit a scale change killed for lack of a free cell.
 - [SectorMapReusedId](docs/engine.md#fixes) fixes a crash after an object is created under the id of one already in
   the zone, as when a .mob file is loaded again or two .mob files share ids: the old object leaves the AI's maps.
+- [SectorMapZoneReset](docs/engine.md#fixes) fixes a crash after a zone is loaded on the map the previous zone used:
+  the previous zone's objects leave the AI's maps before they are freed.
 
 ## 0.3.2
 

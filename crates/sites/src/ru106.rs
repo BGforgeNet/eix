@@ -695,6 +695,7 @@ pub const WRITE_MAP_FILE__4A: Site = Site::new(0x58_13EA);
 pub const EXIT_GET_AT: Site = Site::new(0x58_7DD0);
 pub const C_SCRIPT_DESTRUCT: Site = Site::new(0x58_A140);
 pub const C_WORLD_SERVER_SETUP: Site = Site::new(0x58_AE10);
+pub const C_WORLD_SERVER_RESET_ZONE__208: Site = Site::new(0x58_B458);
 pub const C_WORLD_SERVER_UPDATE_WEATHER__4D2: Site = Site::new(0x58_D1A2);
 pub const C_WORLD_SERVER_ADD_TO_UPDATE_MAP: Site = Site::new(0x58_D5D0);
 pub const C_WORLD_SERVER_UPDATE_UNITS__1BE: Site = Site::new(0x58_D82E);
