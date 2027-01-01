@@ -962,29 +962,32 @@ mod tests {
         }
     }
 
-    /// The script reference documents each record under its name and signature, and nothing else as the addon's.
+    /// The script reference documents each record under its name, signature and origin (the addon's own or
+    /// EI_Plugin's), and nothing else as either's.
     #[test]
     fn every_record_is_documented_with_its_signature() {
         use eix_docs::scripting::{Scripting, Source};
         let data = Scripting::parse(eix_docs::SCRIPTING_DATA).expect("docs/scripting.yml is valid");
-        let documented: Vec<_> = data
-            .entries
-            .iter()
-            .filter(|e| e.source == Source::Addon)
-            .collect();
-        for (name, signature, _) in records() {
-            let name = name.to_str().expect("record names are ASCII");
-            let entry = documented
-                .iter()
-                .find(|e| e.name == name)
-                .unwrap_or_else(|| panic!("{name} is not in docs/scripting.yml"));
-            assert_eq!(
-                entry.signature(),
-                signature.to_str().expect("signatures are ASCII"),
-                "{name}"
-            );
+        let plugin: Vec<&Record> = PLUGIN_RECORDS.iter().chain(EXPERIMENTAL_RECORDS).collect();
+        for (source, records) in [
+            (Source::Addon, RECORDS.iter().collect()),
+            (Source::Eiplugin, plugin),
+        ] {
+            let documented: Vec<_> = data.entries.iter().filter(|e| e.source == source).collect();
+            for (name, signature, _) in &records {
+                let name = name.to_str().expect("record names are ASCII");
+                let entry = documented
+                    .iter()
+                    .find(|e| e.name == name)
+                    .unwrap_or_else(|| panic!("{name} is not in docs/scripting.yml as {source:?}"));
+                assert_eq!(
+                    entry.signature(),
+                    signature.to_str().expect("signatures are ASCII"),
+                    "{name}"
+                );
+            }
+            assert_eq!(documented.len(), records.len(), "{source:?}");
         }
-        assert_eq!(documented.len(), records().count());
     }
 
     /// SpellAddon's `castscripttrans` re-signs `Cast` after the copy is made: the copy takes the new signature, once.

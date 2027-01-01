@@ -105,6 +105,8 @@ pub enum Source {
     Addon,
     /// A change made by a SpellAddon option.
     Spelladdon,
+    /// Added by EI_Plugin, registered under its `[EIPlugin]` script settings.
+    Eiplugin,
 }
 
 /// One argument.
@@ -312,6 +314,12 @@ fn render_entry(out: &mut String, e: &Entry) {
         (Source::Addon, _) => {
             out.push_str("<span class=\"eix\">eix</span> Added by addon.dll.\n\n");
         }
+        (Source::Eiplugin, _) => {
+            out.push_str(
+                "<span class=\"eix\">eix</span> Added by EI_Plugin, under its \
+                 [script settings](ei-plugin.md#scripting).\n\n",
+            );
+        }
         (Source::Spelladdon, Some(option)) => {
             let _ = write!(
                 out,
@@ -366,6 +374,15 @@ entries:
     option: \"[gameplay] saytrans\"
     description: >-
       Says it.
+  - name: GSGetSyncVar
+    kind: function
+    returns: number
+    params:
+      - {name: name, type: string}
+    category: c
+    source: eiplugin
+    description: >-
+      Reads it.
 ";
 
     #[test]
@@ -392,6 +409,10 @@ entries:
         assert!(page.contains("### Say - SpellAddon `saytrans`\n"));
         assert!(page.contains("<span class=\"eix\">eix</span> Added by addon.dll."));
         assert!(page.contains("SpellAddon option `[gameplay] saytrans`."));
+        assert!(page.contains(
+            "<span class=\"eix\">eix</span> Added by EI_Plugin, under its \
+             [script settings](ei-plugin.md#scripting)."
+        ));
         assert!(page.contains("*Differs from the original:* Same."));
     }
 

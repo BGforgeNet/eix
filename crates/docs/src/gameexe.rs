@@ -106,7 +106,7 @@ fn the_game_entries_match_the_keyword_table() {
         let addon = data
             .entries
             .iter()
-            .any(|e| e.source == Source::Addon && e.name == *name);
+            .any(|e| matches!(e.source, Source::Addon | Source::Eiplugin) && e.name == *name);
         match (game, addon) {
             (Some(entry), _) => {
                 let signature = keyword.function.as_ref().or(keyword.command.as_ref());
