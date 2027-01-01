@@ -91,7 +91,6 @@ under `fixes`.
 | SkipDiscCheck | the starter's game.exe asks for the game disc | starts without it, as GOG's exe |
 | UnitPanelSpells | the unit panel's values page shows no spells of a unit outside the party | each spell below the values: its icon and "Effect:" with its value, as the spell windows show it; a page taller than the panel gets the game's scroll bar (arrows, thumb, and the mouse wheel over the page instead of the camera's zoom); single player and the host only |
 | SpellsNeedAcceptedSkills | the camp's spell constructor counts skills bought on the skills page before the purchase is accepted, so undoing the purchase keeps the spells made with them | counts each hero's skills as last accepted |
-| MapMarkerHighlight | on Gipat's map, pointing at the marker of a brief zone (the village, the witch's home) also lights the zone it sits on, even where that zone has a marker of its own | lights the marker alone, as on the other allods; the two still light together where they share one marker |
 
 `KeepRunningOnFocusLoss` covers `KeepWindowOnFocusLoss` in a window: with both on, the game never sees the focus loss,
 so nothing pauses and nothing minimises. With `KeepRunningOnFocusLoss` 0 the second still keeps the window on the

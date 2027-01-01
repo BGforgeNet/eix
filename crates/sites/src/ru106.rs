@@ -1014,7 +1014,6 @@ pub const C_GLOBAL_MAP_CREATE__1A40: Site = Site::new(0x62_ED90);
 pub const GLOBAL_MAP_LEFT_DOWN__1D0: Site = Site::new(0x62_FB20);
 pub const GLOBAL_MAP_MOUSE_MOVE__7C: Site = Site::new(0x63_008C);
 pub const GLOBAL_MAP_MOUSE_MOVE__22C: Site = Site::new(0x63_023C);
-pub const C_GLOBAL_MAP_SELECT_ZONE__32: Site = Site::new(0x63_0892);
 pub const C_GLOBAL_MAP_SELECT_ZONE__120: Site = Site::new(0x63_0980);
 pub const C_GLOBAL_MAP_SELECT_ZONE__132: Site = Site::new(0x63_0992);
 pub const C_GLOBAL_MAP_SELECT_ZONE__13A: Site = Site::new(0x63_099A);

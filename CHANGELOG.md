@@ -1,13 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Added
-
-- [MapMarkerHighlight](docs/engine.md#game-options), on by default: on Gipat's map, the marker under the pointer of a
-  place shown over another zone, such as the village, lights alone where that zone has a marker of its own, as on
-  the other allods.
-
 ## 0.3.3
 
 ### Added
