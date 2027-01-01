@@ -126,8 +126,8 @@ pub fn float_to_str_decimals(second: Option<f32>) -> i32 {
     second.map_or(3, |d| trunc_to_i32(f64::from(d))).clamp(0, 8)
 }
 
-/// Read a leading minus sign and decimal digits up to the first unrecognized byte.
-pub fn decimal_prefix(text: &[u8]) -> f32 {
+/// Read a decimal with an optional leading minus. Invalid text has zero magnitude.
+pub fn legacy_decimal(text: &[u8]) -> f32 {
     let negative = text.starts_with(b"-");
     let digits = text.get(usize::from(negative)..).unwrap_or_default();
     let mut value = 0.0_f32;
@@ -137,11 +137,14 @@ pub fn decimal_prefix(text: &[u8]) -> f32 {
         match byte {
             b'0'..=b'9' if fraction => {
                 divisor *= 10.0;
-                value += f32::from(byte - b'0') / divisor;
+                value = (f64::from(value) + f64::from(byte - b'0') / f64::from(divisor)) as f32;
             }
-            b'0'..=b'9' => value = (value * 10.0 + f32::from(byte)) - f32::from(b'0'),
+            b'0'..=b'9' => value = (f64::from(value) * 10.0 + f64::from(byte - b'0')) as f32,
             b'.' if !fraction => fraction = true,
-            _ => break,
+            _ => {
+                value = 0.0;
+                break;
+            }
         }
     }
     if negative { -value } else { value }
@@ -353,12 +356,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn decimal_prefix_uses_legacy_numeric_syntax() {
-        assert_eq!(decimal_prefix(b"-12.375e2"), -12.375);
-        assert_eq!(decimal_prefix(b".5.25"), 0.5);
-        assert_eq!(decimal_prefix(b" 12"), 0.0);
-        assert_eq!(decimal_prefix(b"+12"), 0.0);
-        assert!(decimal_prefix(b"-").is_sign_negative());
+    fn legacy_decimal_rejects_non_decimal_input() {
+        assert_eq!(legacy_decimal(b"-12.375"), -12.375);
+        assert_eq!(legacy_decimal(b".5"), 0.5);
+        assert_eq!(
+            legacy_decimal(b"-12.375rest").to_bits(),
+            (-0.0_f32).to_bits()
+        );
+        assert_eq!(legacy_decimal(b"-12.375e2").to_bits(), (-0.0_f32).to_bits());
+        assert_eq!(legacy_decimal(b".5.25"), 0.0);
+        assert_eq!(legacy_decimal(b" 12"), 0.0);
+        assert_eq!(legacy_decimal(b"+12"), 0.0);
     }
 
     #[test]

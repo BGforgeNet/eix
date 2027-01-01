@@ -763,7 +763,8 @@ entries:
     source: addon
     description: >-
       Places a unit as AddUnitToServer does, with the internal name `unit_<index>`. The index is truncated and
-      formatted as an unsigned decimal integer.
+      formatted as an unsigned decimal integer. A prototype missing from the loaded unit database produces a
+      script error.
   - name: DistanceUnitUnit
     kind: function
     returns: number

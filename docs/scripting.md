@@ -679,7 +679,7 @@ function AddUnitToServerByIndex(index: number, prototype: string, displayName: s
 <span class="eix">eix</span> Added by addon.dll.
 
 Places a unit as AddUnitToServer does, with the internal name `unit_<index>`. The index is truncated and formatted as an
-unsigned decimal integer.
+unsigned decimal integer. A prototype missing from the loaded unit database produces a script error.
 
 ### DistanceUnitUnit
 

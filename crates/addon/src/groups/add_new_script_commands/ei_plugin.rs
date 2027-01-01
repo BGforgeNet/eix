@@ -133,7 +133,7 @@ pub(super) fn add_unit_by_index(call: &Call) -> bool {
         z: call.float(3),
     };
     // SAFETY: the game invokes the command from the live world, on its own thread.
-    unsafe {
+    if unsafe {
         World::add_named_unit(
             SERVER_WORLD.as_ptr(),
             &name,
@@ -141,8 +141,11 @@ pub(super) fn add_unit_by_index(call: &Call) -> bool {
             display_name,
             &position,
         )
-    };
-    true
+    } {
+        true
+    } else {
+        report::script_error("AddUnitToServerByIndex", b"Unknown unit prototype")
+    }
 }
 
 pub(super) fn invoke_script(call: &Call) -> bool {

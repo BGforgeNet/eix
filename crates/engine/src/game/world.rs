@@ -6,6 +6,7 @@
 use core::ffi::CStr;
 use core::mem::offset_of;
 
+use super::database;
 use super::item::Item;
 use super::mfc::{GameString, PtrList, PtrListNode};
 use super::object::{EngineObject, Vector3};
@@ -91,7 +92,8 @@ const _: () = {
 };
 
 impl World {
-    /// Places a named unit of the given prototype at `position` through the server world's spawn path.
+    /// Places a named unit at `position` through the server world's spawn path. Returns false if the prototype is
+    /// missing, before the game's party setup would dereference the failed lookup.
     ///
     /// # Safety
     /// `this` must be the live server world with a zone loaded, on the game's thread.
@@ -101,7 +103,11 @@ impl World {
         prototype: &CStr,
         display_name: &CStr,
         position: &Vector3,
-    ) {
+    ) -> bool {
+        // SAFETY: a loaded zone has a live unit database and the caller guarantees the game thread.
+        if !unsafe { database::has_unit_prototype(prototype) } {
+            return false;
+        }
         // SAFETY: TextKeyFromName takes the name in ECX and returns its integer key.
         let text_key = unsafe {
             code::<unsafe extern "fastcall" fn(*const u8) -> u32>(eix_sites::TEXT_KEY_FROM_NAME)
@@ -124,6 +130,7 @@ impl World {
                 position,
             )
         };
+        true
     }
 
     /// The world's player manager: virtual slot 20 (vtable +0x50), which `CWorldServer::GetPlayer` 0x594180 and

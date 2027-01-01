@@ -309,6 +309,7 @@ pub const RECOMPUTE_SCALE_HOOK__13A: Site = Site::new(0x50_F40A);
 pub const RECOMPUTE_SCALE_HOOK__220: Site = Site::new(0x50_F4F0);
 pub const C_MAP_OBJECT_EFFECT_VALUE: Site = Site::new(0x50_F690);
 pub const C_MAP_OBJECT_MANAGER_GIVE_STARTING_EQUIPMENT__53: Site = Site::new(0x51_4243);
+pub const UNIT_DATABASE_FIND_PROTOTYPE: Site = Site::new(0x51_44D0);
 pub const C_MAP_OBJECT_SERVER_UPDATE__84: Site = Site::new(0x51_58A4);
 pub const C_OBJECT_3D_CONSTRUCT__154: Site = Site::new(0x51_5D24);
 pub const C_OBJECT_3D_CLIENT_SPECIFIC_RENDER__A18: Site = Site::new(0x51_D878);

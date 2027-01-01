@@ -1,7 +1,7 @@
 //! The game databases' record tables the addon's Lua functions expose, and the skill database's index lookup.
 //!
 //! Each table is a game `std::vector` `{begin, end}` of fixed-size records, filled when the databases load.
-#![expect(unsafe_code, reason = "calls into game.exe's skill database")]
+#![expect(unsafe_code, reason = "reads and calls into game.exe's databases")]
 
 use core::ffi::{CStr, c_char, c_void};
 use core::mem::offset_of;
@@ -30,6 +30,21 @@ const _: () = {
 
 const UNIT_PROTOTYPES_BY_NAME: Global<HashTable<PrototypeNameNode>> =
     Global::at(eix_sites::DATA_7AF364);
+
+/// Whether the game's party setup can resolve this unit prototype.
+/// # Safety
+/// The process must be a supported game.exe on the game's thread, with the unit database loaded.
+pub unsafe fn has_unit_prototype(name: &CStr) -> bool {
+    let database = eix_sites::DATA_7AF358.ptr::<c_void>();
+    // SAFETY: the party setup uses this thiscall with the live database and a terminated name.
+    let find = unsafe {
+        code::<unsafe extern "thiscall" fn(*mut c_void, *const c_char) -> *const UnitPrototype>(
+            eix_sites::UNIT_DATABASE_FIND_PROTOTYPE,
+        )
+    };
+    // SAFETY: the caller guarantees the live database and game thread. The name lives through the lookup.
+    !unsafe { find(database, name.as_ptr()) }.is_null()
+}
 
 /// The first bucket head with a neutral prototype name, or null if no bucket has one.
 ///

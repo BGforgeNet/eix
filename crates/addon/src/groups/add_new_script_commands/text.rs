@@ -68,7 +68,7 @@ pub(super) fn str_to_float(call: &Call) -> bool {
 }
 
 pub(super) fn legacy_str_to_float(call: &Call) -> bool {
-    call.set_float(script::decimal_prefix(call.string(0).to_bytes()));
+    call.set_float(script::legacy_decimal(call.string(0).to_bytes()));
     true
 }
 

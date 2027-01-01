@@ -99,8 +99,9 @@ EIx reads `[CONFIG]` from `EI_Plugin.ini` in the game folder as defaults. The im
 external ASI, the plugin controls its game patches through its own INI. With a supported ASI in addon mode,
 EIx supplies the script commands and their variable transport using `eix.ini`.
 
-With `LegacyScripts=1`, `FloatToStr(value)` uses six significant digits, `StrToFloat` accepts a leading
-minus and a decimal prefix, and `GetPlayerOfUnit` returns 0 for an unowned unit. `NearestUnit` and
+With `LegacyScripts=1`, `FloatToStr(value)` uses six significant digits, `StrToFloat` reads a decimal
+with an optional leading minus sign and returns zero for invalid text, and `GetPlayerOfUnit` returns 0
+for an unowned unit. `NearestUnit` and
 `UnitsNearPoint` use the object map's bucket order and the unit and non-unit filter bits. In this mode,
 `GetArmor` uses computed protection for units outside the text-key ID range. Explicit float precision
 and named experience fields remain available.
