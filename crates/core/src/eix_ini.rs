@@ -158,23 +158,23 @@ pub struct EixIni {
 
 impl Default for EixIni {
     fn default() -> Self {
-        Self::read(|_, _, default| default, |_, _| String::new()).0
+        Self::read(|_, _, default| default, |_, _| None).0
     }
 }
 
 impl EixIni {
-    /// The settings from `int(section, key, default)` and `text(section, key)` (empty for a missing key), the
+    /// The settings from `int(section, key, default)` and `text(section, key)` (`None` for a missing key), the
     /// system's profile readers on the file, and a warning for each value left out. The lists of `[AutoPause]`
     /// (`Health`, `HealthPercent`) read as text.
     pub fn read(
         int: impl Fn(&str, &str, i32) -> i32,
-        text: impl Fn(&str, &str) -> String,
+        text: impl Fn(&str, &str) -> Option<String>,
     ) -> (Self, Vec<String>) {
         let fixes = FixSettings::read(|key, default| int(FIXES_SECTION, key, default));
         let pause = |key| int(auto_pause::SECTION, key, 0);
         let (limits, mut warnings) = Limits::parse(
-            &text(auto_pause::SECTION, auto_pause::HEALTH_KEY),
-            &text(auto_pause::SECTION, auto_pause::PERCENT_KEY),
+            &text(auto_pause::SECTION, auto_pause::HEALTH_KEY).unwrap_or_default(),
+            &text(auto_pause::SECTION, auto_pause::PERCENT_KEY).unwrap_or_default(),
         );
         let auto_pause = Triggers {
             multiplayer: pause(auto_pause::MULTIPLAYER_KEY) != 0,
@@ -210,8 +210,7 @@ impl EixIni {
                 DEFAULT_MULTIPLAYER_LIMIT
             }
         };
-        let mut read_master = |key| {
-            let master = text(EI_PLUGIN_SECTION, key);
+        let mut parse_master = |key, master: String| {
             let master = master.trim();
             if master
                 .bytes()
@@ -225,14 +224,19 @@ impl EixIni {
                 String::new()
             }
         };
-        let master_server = read_master("MasterServer");
-        let mut second_master = read_master("SecondMaster");
-        if second_master.is_empty() && int(EI_PLUGIN_SECTION, "NewMaster", 0) != 0 {
-            second_master = "hat.gipat.ru".to_owned();
-        }
+        let master_server = parse_master(
+            "MasterServer",
+            text(EI_PLUGIN_SECTION, "MasterServer").unwrap_or_default(),
+        );
+        let second_master = match text(EI_PLUGIN_SECTION, "SecondMaster") {
+            Some(master) => parse_master("SecondMaster", master),
+            None if int(EI_PLUGIN_SECTION, "NewMaster", 0) != 0 => "hat.gipat.ru".to_owned(),
+            None => String::new(),
+        };
         let legacy_scripts = int(EI_PLUGIN_SECTION, "LegacyScripts", 0) != 0;
         let mut guest_sync_vars = Vec::new();
         for name in text(EI_PLUGIN_SECTION, "GuestSyncVars")
+            .unwrap_or_default()
             .split(',')
             .map(str::trim)
         {
@@ -297,6 +301,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn explicit_second_master_overrides_new_master() {
+        for value in ["", "alt.example", "not a host"] {
+            let (ini, warnings) = EixIni::read(
+                |_, key, default| if key == "NewMaster" { 1 } else { default },
+                |_, key| (key == "SecondMaster").then(|| value.to_owned()),
+            );
+            if value == "not a host" {
+                assert!(ini.second_master.is_empty());
+                assert_eq!(warnings.len(), 1);
+            } else {
+                assert_eq!(ini.second_master, value);
+                assert!(warnings.is_empty());
+            }
+        }
+    }
+
     /// eix.ini with the one value `section` / `key` = `value`.
     fn with(section: &str, key: &str, value: i32) -> EixIni {
         EixIni::read(
@@ -307,7 +328,7 @@ mod tests {
                     default
                 }
             },
-            |_, _| String::new(),
+            |_, _| None,
         )
         .0
     }
@@ -318,9 +339,9 @@ mod tests {
             |_, _, default| default,
             |s, k| {
                 if s.eq_ignore_ascii_case(section) && k.eq_ignore_ascii_case(key) {
-                    value.to_owned()
+                    Some(value.to_owned())
                 } else {
-                    String::new()
+                    None
                 }
             },
         )
@@ -485,7 +506,7 @@ mod tests {
                     d
                 }
             },
-            |_, _| String::new(),
+            |_, _| None,
         );
         assert_eq!(ini.encumbrance.run_slope, 20);
         assert_eq!(warnings, ["RunSlope 150 is not 0 to 100: 20"]);

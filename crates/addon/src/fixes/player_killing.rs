@@ -68,7 +68,7 @@ extern "C" fn sync_object(_: usize, ctx: &mut Context) {
 }
 
 pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
-    Ok(vec![
+    let mut writes = vec![
         Labelled {
             label: "PlayerKilling allow damage between players".to_owned(),
             // Skip the owner comparison after TakeHit has checked the victim's god mode.
@@ -77,13 +77,6 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
                 &[0x8B, 0x4D, 0x10, 0x85, 0xC9, 0x74, 0x12],
                 sites::C_UNIT_SERVER_TAKE_HIT__22D.ru(),
             )?,
-        },
-        Labelled {
-            label: "PlayerKilling allow looting across parties".to_owned(),
-            write: SiteWrite::nop(
-                sites::C_UNIT_SERVER_EXECUTE_ORDER__90,
-                &[0x0F, 0x85, 0x07, 0x02, 0, 0],
-            ),
         },
         Labelled {
             label: "PlayerKilling keep each party's hero group".to_owned(),
@@ -110,5 +103,19 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
                 0,
             )?,
         },
-    ])
+    ];
+    let unlock = sites::C_UNIT_SERVER_EXECUTE_ORDER__86;
+    let loot = sites::C_UNIT_SERVER_EXECUTE_ORDER__90;
+    let original = [0x0F, 0x85, 0x07, 0x02, 0, 0];
+    let offset = loot.ru() - unlock.ru();
+    // UnlockCorpses already removes this branch if its wider write succeeded.
+    let already_nopped = crate::groups::applied_write(unlock)
+        .is_some_and(|bytes| bytes.get(offset..offset + original.len()) == Some(&[0x90; 6]));
+    if !already_nopped {
+        writes.push(Labelled {
+            label: "PlayerKilling allow looting across parties".to_owned(),
+            write: SiteWrite::nop(loot, &original),
+        });
+    }
+    Ok(writes)
 }

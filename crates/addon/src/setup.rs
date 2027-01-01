@@ -174,6 +174,8 @@ fn setting_values() -> SettingValues {
 
 /// The bytes a text value of eix.ini is read into; a longer value is cut.
 const TEXT_SIZE: usize = 256;
+/// Room for all 64 maximum-length names, their commas, and whitespace.
+const GUEST_SYNC_TEXT_SIZE: usize = 8192;
 
 /// eix.ini of the mod folder `mod_dir` (ending in `\`, empty for no mod), else of the game folder `game_dir`
 /// (without a trailing `\`, empty when unknown); the defaults without either file.
@@ -218,13 +220,36 @@ fn eix_ini(mod_dir: &[u8], game_dir: &[u8], plugin: AsiFile) -> EixIni {
             })
         },
         |section, key| {
-            let Some(file) = file else {
-                return String::new();
+            let file = file?;
+            let guest_sync = section == EI_PLUGIN_SECTION && key == "GuestSyncVars";
+            let second_master = section == EI_PLUGIN_SECTION && key == "SecondMaster";
+            let size = if guest_sync {
+                GUEST_SYNC_TEXT_SIZE
+            } else {
+                TEXT_SIZE
             };
+            const MISSING: &[u8] = b"?";
+            let default = if second_master { MISSING } else { b"" };
             let buf =
-                ansi::profile_string(section.as_bytes(), key.as_bytes(), b"", TEXT_SIZE, 0, file);
+                ansi::profile_string(section.as_bytes(), key.as_bytes(), default, size, 0, file);
             let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-            String::from_utf8_lossy(&buf[..end]).into_owned()
+            let value = &buf[..end];
+            if second_master && value == MISSING {
+                // A second read distinguishes an absent key from a literal invalid hostname.
+                let buf = ansi::profile_string(section.as_bytes(), key.as_bytes(), b"", 2, 0, file);
+                if buf.first() == Some(&0) {
+                    return None;
+                }
+            }
+            if guest_sync && end >= size - 1 {
+                log::warn(
+                    "options",
+                    "[EIPlugin] GuestSyncVars is too long",
+                    "list ignored",
+                );
+                return None;
+            }
+            Some(String::from_utf8_lossy(value).into_owned())
         },
     );
     for w in &warnings {
@@ -455,5 +480,50 @@ mod tests {
         let p = path(b"C:\\Mods\\inv\\config.reg");
         assert_eq!(p.to_str(), Some("C:\\Mods\\inv\\config.reg"));
         assert_eq!(ansi(p.as_os_str()), b"C:\\Mods\\inv\\config.reg");
+    }
+
+    #[test]
+    fn profile_import_preserves_long_guest_names_and_explicit_empty_second_master() {
+        let dir = std::env::temp_dir().join(format!("eix-plugin-ini-{}", std::process::id()));
+        let game = dir.join("game");
+        let mod_dir = dir.join("mod");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::create_dir_all(&mod_dir).unwrap();
+        std::fs::write(game.join("EI_Plugin.ini"), b"[CONFIG]\nScripts=1\n").unwrap();
+        let names: Vec<_> = (0..ei_plugin::GUEST_SYNC_MAX_VARIABLES)
+            .map(|index| {
+                format!(
+                    "{}_{index:02}",
+                    "a".repeat(ei_plugin::GUEST_SYNC_NAME_MAX - 3)
+                )
+            })
+            .collect();
+        std::fs::write(
+            game.join("eix.ini"),
+            format!("[EIPlugin]\nGuestSyncVars={}\n", names.join(",")),
+        )
+        .unwrap();
+        let game_path = ansi(game.as_os_str());
+        let ini = eix_ini(&[], &game_path, AsiFile::Other);
+        assert_eq!(ini.second_master, "hat.gipat.ru");
+        assert_eq!(ini.guest_sync_vars, names);
+
+        std::fs::write(
+            mod_dir.join("eix.ini"),
+            format!(
+                "[EIPlugin]\nSecondMaster=\nGuestSyncVars={},{}\n",
+                names.join(","),
+                "z".repeat(GUEST_SYNC_TEXT_SIZE),
+            ),
+        )
+        .unwrap();
+        let ini = eix_ini(
+            &with_slash(ansi(mod_dir.as_os_str())),
+            &game_path,
+            AsiFile::Other,
+        );
+        assert!(ini.second_master.is_empty());
+        assert!(ini.guest_sync_vars.is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

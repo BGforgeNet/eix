@@ -86,17 +86,18 @@ RunDrain=100
 | `GraphGen` | 0 (default): load the zone's graph as usual. 1: a modmaker's mode that generates a `.grp` beside each zone's mob on entry, then reloads the zone. |
 | `MasterServer` | Empty (default): use the game's multiplayer master server setting. A DNS name or IPv4 address uses that server for listing and registering public games. |
 | `SecondMaster` | Empty (default): no second master. A DNS name or IPv4 address receives a copy of public game announcements and supplies the game list if the primary master cannot be reached. Both masters use port 28004. |
-| `NewMaster` | 1 uses `hat.gipat.ru` as the second master when `SecondMaster` is empty. Defaults to 1 with an imported INI and 0 otherwise. |
+| `NewMaster` | 1 uses `hat.gipat.ru` as the second master when `SecondMaster` is omitted. Defaults to 1 with an imported INI and 0 otherwise. Set `SecondMaster=` to disable the second master explicitly. |
 | `Scripts` | 1 (default) enables the script commands specific to EIPlugin. Set 0 to keep only the addon commands and their ordinary behavior. |
 | `Test` | 1 also enables experimental commands, including the death callback and player sync variables. Defaults to 0 with `LegacyScripts=1` and 1 otherwise. |
 | `LegacyScripts` | 1 uses EIPlugin behavior for shared commands. Defaults to 1 with an imported INI and 0 otherwise. |
-| `GuestSyncVars` | Empty (default): only the host can use `GSSetSyncVar`. List up to 64 comma-separated variable names that guests can write for their own player after the host first sets them with `GSSetSyncVar`. |
+| `GuestSyncVars` | Empty (default): only the host can use `GSSetSyncVar`. List up to 64 comma-separated variable names, each up to 96 bytes, that the server permits guests to write for their own player. An EIx guest can issue the command after the host sets that variable with `GSSetSyncVar`. |
 | `Fixes` | 1 (default): show decimal item damage, refresh skins for units other than the hero, choose faces by model sex, and use a neutral portrait prototype when the player's prototype is missing. 0: use the game's handling. |
 
 These settings take effect independently of `[EngineFixes] Enabled`. With no detected external ASI,
 EIx reads `[CONFIG]` from `EI_Plugin.ini` in the game folder as defaults. The imported profile uses
 `NPlayers=7` when the key is missing. Values under `[EIPlugin]` in `eix.ini` take precedence. With an
-external ASI, the plugin controls its game patches through its own INI.
+external ASI, the plugin controls its game patches through its own INI. With a supported ASI in addon mode,
+EIx supplies the script commands and their variable transport using `eix.ini`.
 
 With `LegacyScripts=1`, `FloatToStr(value)` uses six significant digits, `StrToFloat` accepts a leading
 minus and a decimal prefix, and `GetPlayerOfUnit` returns 0 for an unowned unit. `NearestUnit` and
@@ -104,9 +105,9 @@ minus and a decimal prefix, and `GetPlayerOfUnit` returns 0 for an unowned unit.
 `GetArmor` uses computed protection for units outside the text-key ID range. Explicit float precision
 and named experience fields remain available.
 
-With `LegacyScripts=1` and `Test=1`, guests also accept the legacy host's experimental variable messages. An EIx
-host sends updates through the game's ordinary variable message. Guest writes on an EIx host still require
-authorization through `GuestSyncVars`.
+Experimental variable synchronization is supported between EIx peers. An EIx host sends updates through the
+game's ordinary variable message. Guest writes on an EIx host require authorization through `GuestSyncVars`.
+The original ASI's experimental commands and EIx do not synchronize reliably with each other.
 
 ## Debug
 

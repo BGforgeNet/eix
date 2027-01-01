@@ -35,7 +35,14 @@ thread_local! {
 }
 
 pub(super) fn off(setup: &Setup) -> Option<String> {
-    (setup.ei_plugin != AsiFile::Other).then(|| "external EI_Plugin found".to_owned())
+    match setup.ei_plugin {
+        AsiFile::Other => None,
+        // The addon mode disables the supported ASI's duplicate script commands.
+        AsiFile::Supported if crate::groups::applied_write(sites::TEXT_73AF10).is_some() => None,
+        AsiFile::Supported | AsiFile::Unsupported => {
+            Some("external EI_Plugin owns script commands".to_owned())
+        }
+    }
 }
 
 fn allowed(name: &[u8]) -> bool {
