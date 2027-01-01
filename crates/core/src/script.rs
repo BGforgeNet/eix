@@ -126,6 +126,27 @@ pub fn float_to_str_decimals(second: Option<f32>) -> i32 {
     second.map_or(3, |d| trunc_to_i32(f64::from(d))).clamp(0, 8)
 }
 
+/// Read a leading minus sign and decimal digits up to the first unrecognized byte.
+pub fn decimal_prefix(text: &[u8]) -> f32 {
+    let negative = text.starts_with(b"-");
+    let digits = text.get(usize::from(negative)..).unwrap_or_default();
+    let mut value = 0.0_f32;
+    let mut divisor = 1.0_f32;
+    let mut fraction = false;
+    for &byte in digits {
+        match byte {
+            b'0'..=b'9' if fraction => {
+                divisor *= 10.0;
+                value += f32::from(byte - b'0') / divisor;
+            }
+            b'0'..=b'9' => value = (value * 10.0 + f32::from(byte)) - f32::from(b'0'),
+            b'.' if !fraction => fraction = true,
+            _ => break,
+        }
+    }
+    if negative { -value } else { value }
+}
+
 /// `FloatToStr`'s cut of the formatted number: the fraction's trailing zeros go, then a trailing `.`. A number with
 /// no point keeps its zeros (the original cuts those too, so `100` with no decimals became `1`).
 pub fn trim_float_text(text: &mut Vec<u8>) {
@@ -330,6 +351,15 @@ pub fn abs(x: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decimal_prefix_uses_legacy_numeric_syntax() {
+        assert_eq!(decimal_prefix(b"-12.375e2"), -12.375);
+        assert_eq!(decimal_prefix(b".5.25"), 0.5);
+        assert_eq!(decimal_prefix(b" 12"), 0.0);
+        assert_eq!(decimal_prefix(b"+12"), 0.0);
+        assert!(decimal_prefix(b"-").is_sign_negative());
+    }
 
     #[test]
     fn keyword_matches_stop_at_identifier_characters() {

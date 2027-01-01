@@ -74,7 +74,8 @@ pub struct PlayerClient {
     pub base: EngineObject,
     /// The player: `CPlayerClient::OnExperienceAll` 0x66A4AD reads its units through +0x1C.
     pub player: *mut Player,
-    _unknown20: [u8; 0x5C - 0x20],
+    _unknown20: [u8; 0x34 - 0x20],
+    incoming: [u8; 0x5C - 0x34],
     outgoing: [u8; 0],
 }
 
@@ -82,10 +83,22 @@ const _: () = {
     assert!(offset_of!(PlayerClient, base) == 0x0);
     assert!(offset_of!(PlayerClient, player) == 0x1C);
     assert!(offset_of!(PlayerClient, _unknown20) == 0x20);
+    assert!(offset_of!(PlayerClient, incoming) == 0x34);
     assert!(offset_of!(PlayerClient, outgoing) == 0x5C);
 };
 
 impl PlayerClient {
+    /// Reads from the server's current message stream.
+    ///
+    /// # Safety
+    /// `this` must be the live guest player connection while it dispatches incoming messages.
+    pub unsafe fn read_message(this: *mut Self, bytes: &mut [u8]) -> bool {
+        // SAFETY: the live client is dispatching from this constructed incoming stream.
+        let incoming = unsafe { &raw mut (*this).incoming }.cast();
+        // SAFETY: the caller guarantees the readable stream and game thread.
+        unsafe { stream::read_exact(incoming, bytes) }
+    }
+
     /// Appends a message to the player's outgoing stream and sends it through its normal connection.
     ///
     /// # Safety

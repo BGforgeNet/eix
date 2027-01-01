@@ -77,6 +77,22 @@ pub(super) fn get_player_of_unit(call: &Call) -> bool {
     true
 }
 
+pub(super) fn legacy_get_player_of_unit(call: &Call) -> bool {
+    let object = call.object(0);
+    // SAFETY: a bound object argument holds a live object or null.
+    let number = if !object.is_null() && unsafe { is_unit(object) } {
+        // SAFETY: object is a unit. Its player pointer is null or holds a live player.
+        let player = unsafe { (*object.cast::<Unit>()).player };
+        // SAFETY: a non-null player lives through the script function.
+        unsafe { player.cast::<eix_engine::game::player::Player>().as_ref() }
+            .map_or(0, |player| player.number)
+    } else {
+        0
+    };
+    call.set_float(number as f32);
+    true
+}
+
 /// `GetUnitExp(unit, [what])`: `max` (the default), `spent`, `penalty` or `real` (penalty + experience).
 pub(super) fn get_unit_exp(call: &Call) -> bool {
     let data = unit_data(call);
@@ -99,6 +115,16 @@ pub(super) fn get_unit_exp(call: &Call) -> bool {
         None => return invalid_arguments("GetUnitExp"),
     };
     call.set_float(value);
+    true
+}
+
+pub(super) fn legacy_get_unit_exp(call: &Call) -> bool {
+    if !call.strings().is_empty() {
+        return get_unit_exp(call);
+    }
+    // SAFETY: unit_data returns null or a live controller on the game's thread.
+    let data = unsafe { unit_data(call).as_ref() };
+    call.set_float(data.map_or(0.0, |unit| unit.stats.experience));
     true
 }
 
@@ -131,6 +157,35 @@ pub(super) fn get_armor(call: &Call) -> bool {
         // SAFETY: as above.
         let block = unsafe { Unit::protection_block(unit, text_key) };
         call.set_float(block[part]);
+    }
+    true
+}
+
+pub(super) fn legacy_get_armor(call: &Call) -> bool {
+    let object = call.object(0);
+    let kind = ftol(f64::from(call.float(0)));
+    let part = ftol(f64::from(call.float(1)));
+    call.set_float(0.0);
+    // SAFETY: a non-null script object is live on the game's thread.
+    if kind >= 6 || !(0..=6).contains(&part) || object.is_null() || !unsafe { is_unit(object) } {
+        return true;
+    }
+    let part = part as usize;
+    let unit = object.cast::<Unit>();
+    // SAFETY: this is a live unit. The text-key range ends at twice its base.
+    let text_key = (TEXT_KEY_IDS..2 * TEXT_KEY_IDS).contains(&unsafe { (*object).id });
+    if kind >= 0 && text_key {
+        // SAFETY: the unit was checked above and lives through this read.
+        let controller = unsafe { (*unit).controller.cast::<UnitServer>() };
+        // SAFETY: the controller is null or a live server controller on this thread.
+        let data = unsafe { controller.as_ref() };
+        if let Some(data) = data {
+            let [inner, middle, outer] = &data.stats.slots[kind as usize].layers;
+            call.set_float((outer.absorb[part] + middle.absorb[part]) + inner.absorb[part]);
+        }
+    } else {
+        // SAFETY: the unit was checked above and lives through the native call.
+        call.set_float(unsafe { Unit::protection_block(unit, text_key) }[part]);
     }
     true
 }
@@ -226,6 +281,58 @@ pub(super) fn units_near_point(call: &Call) -> bool {
         // SAFETY: the sector map holds live map objects.
         if unsafe { filter.passes(object) } {
             // SAFETY: as above.
+            unsafe { game_script::group_insert(group, object) };
+        }
+    }
+    true
+}
+
+/// Objects that pass the two type bits, with squared distance, in object map bucket order.
+fn legacy_nearby(call: &Call) -> impl Iterator<Item = (*mut EngineObject, f32)> {
+    let (x, y) = (call.float(0), call.float(1));
+    let filter = ftol(f64::from(call.float(3)));
+    // SAFETY: script functions run on the game's thread in a zone, with the server map constructed.
+    unsafe { ObjectMap::nodes(OBJECT_MAP.as_ptr()) }.filter_map(move |node| {
+        // SAFETY: the map node is live during the walk.
+        let object = unsafe { (*node).object }.cast::<EngineObject>();
+        if object.is_null() {
+            return None;
+        }
+        // SAFETY: the map holds live map objects.
+        let bit = if unsafe { is_unit(object) } { 1 } else { 2 };
+        if filter & bit == 0 {
+            return None;
+        }
+        // SAFETY: map objects have a transform.
+        let at = unsafe { (*object.cast::<TransformObject>()).position };
+        let (dx, dy) = (x - at.x, y - at.y);
+        Some((object, dx * dx + dy * dy))
+    })
+}
+
+pub(super) fn legacy_nearest_unit(call: &Call) -> bool {
+    let radius = call.float(2);
+    let mut limit = radius * radius;
+    let mut best = core::ptr::null_mut();
+    for (object, distance) in legacy_nearby(call) {
+        if distance < limit {
+            (best, limit) = (object, distance);
+        }
+    }
+    // SAFETY: CalcObject's live temporary; best is null or a live map object.
+    unsafe { ScriptObjectRef::assign(call.result_ref(), best) };
+    true
+}
+
+pub(super) fn legacy_units_near_point(call: &Call) -> bool {
+    let radius = call.float(2);
+    let limit = radius * radius;
+    let group = call.result_group();
+    // SAFETY: CalcGroup's live temporary.
+    unsafe { game_script::group_clear(group) };
+    for (object, distance) in legacy_nearby(call) {
+        if distance <= limit {
+            // SAFETY: the live group and object last through the native insertion.
             unsafe { game_script::group_insert(group, object) };
         }
     }

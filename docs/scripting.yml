@@ -227,12 +227,12 @@ entries:
     params:
       - {name: x, type: number}
       - {name: y, type: number}
+      - {name: otherX, type: number, optional: true}
+      - {name: otherY, type: number, optional: true}
     category: math
     source: addon
     description: >-
-      Returns the distance from the point (x, y) to the origin: the two implicit coordinates are zero.
-    note: >-
-      the last two values are 0 (the original reads past its arguments)
+      Returns the distance between (x, y) and (otherX, otherY). Omitted coordinates default to zero.
   - name: Div
     kind: function
     returns: number

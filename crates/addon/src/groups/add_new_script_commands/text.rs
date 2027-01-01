@@ -50,10 +50,25 @@ pub(super) fn float_to_str(call: &Call) -> bool {
     true
 }
 
-/// The C runtime's `atof` of the text (the game's; the original's own runtime has the same).
+pub(super) fn legacy_float_to_str(call: &Call) -> bool {
+    if call.floats().len() >= 2 {
+        return float_to_str(call);
+    }
+    let value = FormatArg::Double(f64::from(call.float(0)));
+    // SAFETY: script functions run on the game's thread; the format reads the one double given.
+    call.set_text(&unsafe { mfc::format_bytes(c"%g", &[value]) });
+    true
+}
+
+/// The C runtime's `atof` of the text.
 pub(super) fn str_to_float(call: &Call) -> bool {
     // SAFETY: script functions run on the game's thread.
     call.set_float(unsafe { crt::atof(call.string(0)) } as f32);
+    true
+}
+
+pub(super) fn legacy_str_to_float(call: &Call) -> bool {
+    call.set_float(script::decimal_prefix(call.string(0).to_bytes()));
     true
 }
 

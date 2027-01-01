@@ -40,19 +40,19 @@ extern "C" fn portrait_depth(_: usize, ctx: &mut Context) {
 
 pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
     let limit = setup.options.eix.multiplayer_limit;
-    let slider_end = limit - 1;
+    let columns = limit.max(7);
     let mut writes = vec![
         bytes(
             "MultiplayerSlots slider range",
             eix_sites::C_MP_CONNECT_SCREEN_CREATE__837,
             &[0x6A, 5],
-            &[0x6A, slider_end],
+            &[0x6A, columns - 1],
         )?,
         bytes(
             "MultiplayerSlots initial slider position",
             eix_sites::C_MP_CONNECT_SCREEN_CREATE__8C1,
             &[0x6A, 5],
-            &[0x6A, slider_end],
+            &[0x6A, limit - 1],
         )?,
         bytes(
             "MultiplayerSlots initial room limit",
@@ -67,32 +67,30 @@ pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
                 &[0xBF, 6, 0, 0, 0],
                 Mode::Before,
                 portrait_columns,
-                usize::from(limit.max(7)),
+                usize::from(columns),
             )?,
         },
     ];
-    if limit > 6 {
-        writes.extend([
-            bytes(
-                "MultiplayerSlots chat panel origin",
-                eix_sites::C_CHAT_WINDOW_CONSTRUCT__77,
-                &[0xC7, 0x86, 0xD8, 0, 0, 0, 0xD0, 1, 0, 0],
-                &[0xC7, 0x86, 0xD8, 0, 0, 0, 0, 0, 0, 0],
-            )?,
-            bytes(
-                "MultiplayerSlots chat panel position",
-                eix_sites::C_CHAT_WINDOW_CONSTRUCT__C3,
-                &[0x68, 0xD0, 1, 0, 0],
-                &[0x68, 0, 0, 0, 0],
-            )?,
-            bytes(
-                "MultiplayerSlots chat status column",
-                eix_sites::C_CHAT_WINDOW_UPDATE__5A,
-                &[0xBE, 0x18, 1, 0, 0],
-                &[0xBE, 0xE8, 2, 0, 0],
-            )?,
-        ]);
-    }
+    writes.extend([
+        bytes(
+            "MultiplayerSlots chat panel origin",
+            eix_sites::C_CHAT_WINDOW_CONSTRUCT__77,
+            &[0xC7, 0x86, 0xD8, 0, 0, 0, 0xD0, 1, 0, 0],
+            &[0xC7, 0x86, 0xD8, 0, 0, 0, 0, 0, 0, 0],
+        )?,
+        bytes(
+            "MultiplayerSlots chat panel position",
+            eix_sites::C_CHAT_WINDOW_CONSTRUCT__C3,
+            &[0x68, 0xD0, 1, 0, 0],
+            &[0x68, 0, 0, 0, 0],
+        )?,
+        bytes(
+            "MultiplayerSlots chat status column",
+            eix_sites::C_CHAT_WINDOW_UPDATE__5A,
+            &[0xBE, 0x18, 1, 0, 0],
+            &[0xBE, 0xE8, 2, 0, 0],
+        )?,
+    ]);
     if limit > 7 {
         writes.extend([
             Labelled {

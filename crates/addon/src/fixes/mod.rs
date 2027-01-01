@@ -393,14 +393,17 @@ mod tests {
         setup.options.eix.multiplayer_pause = eix_core::eix_ini::MultiplayerPause::Everyone;
         setup.options.eix.master_server = "127.0.0.1".to_owned();
         setup.options.eix.guest_sync_vars = vec!["test_variable".to_owned()];
+        setup.options.eix.legacy_scripts = true;
         let mut built = 0;
-        let writes = selected(1)
+        let mut writes: Vec<_> = selected(1)
             .flat_map(|&(name, _, build)| {
                 built += 1;
                 build(&setup).unwrap_or_else(|e| panic!("{name}: {e:?}"))
             })
             .collect();
         assert_eq!(built, FIXES.len() + MOD_SETTINGS.len() + DEBUG_CHECKS.len());
+        setup.options.eix.multiplayer_pause = eix_core::eix_ini::MultiplayerPause::Disabled;
+        writes.extend(multiplayer_pause::build(&setup).expect("Pause 3"));
         writes
     }
 

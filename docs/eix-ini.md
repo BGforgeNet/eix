@@ -80,17 +80,33 @@ RunDrain=100
 |---|---|
 | `AutoAim` | 0 (default): use the game's random target part. A nonzero value makes plain attacks and attacks issued by the player-mode AI aim at the head. The numpad can still select a body part for a manual attack. |
 | `Briefings` | 1 (default): a multiplayer guest queues the local completion script when it sends a briefing completion to the server. 0: use the game's normal completion. |
-| `Pause` | 0 (default): normal multiplayer pause rules. 1: the host controls pause and resume. 2: all players can pause and resume. 3: refuse new pauses. Modes 1 and 2 announce both actions. This setting is read by the host. |
-| `NPlayers` | 1 to 12, default 6. Sets the maximum and initial value of the host's player slider. Above 7, players with this setting use compact portraits. |
+| `Pause` | 0 (default): normal multiplayer pause rules. 1: the host controls pause and resume. 2: all players can pause and resume. 3: refuse new pauses in hosted games, including native server requests. Resume remains available. Modes 1 and 2 announce both actions. |
+| `NPlayers` | 1 to 12, default 6. A value other than 6 sets the initial room size, widens chat, and sets the slider maximum and portrait columns to at least 7. Above 7, players with this setting use compact portraits. |
 | `PK` | 0 (default): cooperative damage, looting and visibility rules. 1: the host allows damage and looting across parties and shares other players' units when detected by the receiving party. God mode still protects a unit. |
 | `GraphGen` | 0 (default): load the zone's graph as usual. 1: a modmaker's mode that generates a `.grp` beside each zone's mob on entry, then reloads the zone. |
 | `MasterServer` | Empty (default): use the game's multiplayer master server setting. A DNS name or IPv4 address uses that server for listing and registering public games. |
 | `SecondMaster` | Empty (default): no second master. A DNS name or IPv4 address receives a copy of public game announcements and supplies the game list if the primary master cannot be reached. Both masters use port 28004. |
+| `NewMaster` | 1 uses `hat.gipat.ru` as the second master when `SecondMaster` is empty. Defaults to 1 with an imported INI and 0 otherwise. |
+| `Scripts` | 1 (default) enables the script commands specific to EIPlugin. Set 0 to keep only the addon commands and their ordinary behavior. |
+| `Test` | 1 also enables experimental commands, including the death callback and player sync variables. Defaults to 0 with `LegacyScripts=1` and 1 otherwise. |
+| `LegacyScripts` | 1 uses EIPlugin behavior for shared commands. Defaults to 1 with an imported INI and 0 otherwise. |
 | `GuestSyncVars` | Empty (default): only the host can use `GSSetSyncVar`. List up to 64 comma-separated variable names that guests can write for their own player after the host first sets them with `GSSetSyncVar`. |
 | `Fixes` | 1 (default): show decimal item damage, refresh skins for units other than the hero, choose faces by model sex, and use a neutral portrait prototype when the player's prototype is missing. 0: use the game's handling. |
 
-These settings take effect independently of `[EngineFixes] Enabled`. If the game folder contains a detected
-`EI_Plugin.asi` build, the external plugin controls these options through its own INI.
+These settings take effect independently of `[EngineFixes] Enabled`. With no detected external ASI,
+EIx reads `[CONFIG]` from `EI_Plugin.ini` in the game folder as defaults. The imported profile uses
+`NPlayers=7` when the key is missing. Values under `[EIPlugin]` in `eix.ini` take precedence. With an
+external ASI, the plugin controls its game patches through its own INI.
+
+With `LegacyScripts=1`, `FloatToStr(value)` uses six significant digits, `StrToFloat` accepts a leading
+minus and a decimal prefix, and `GetPlayerOfUnit` returns 0 for an unowned unit. `NearestUnit` and
+`UnitsNearPoint` use the object map's bucket order and the unit and non-unit filter bits. In this mode,
+`GetArmor` uses computed protection for units outside the text-key ID range. Explicit float precision
+and named experience fields remain available.
+
+With `LegacyScripts=1` and `Test=1`, guests also accept the legacy host's experimental variable messages. An EIx
+host sends updates through the game's ordinary variable message. Guest writes on an EIx host still require
+authorization through `GuestSyncVars`.
 
 ## Debug
 

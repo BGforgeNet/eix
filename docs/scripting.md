@@ -173,14 +173,12 @@ Returns the cosine of a value in radians.
 ### DistancePointPoint
 
 ```ts
-function DistancePointPoint(x: number, y: number): number
+function DistancePointPoint(x: number, y: number, otherX?: number, otherY?: number): number
 ```
 
 <span class="eix">eix</span> Added by addon.dll.
 
-Returns the distance from the point (x, y) to the origin: the two implicit coordinates are zero.
-
-*Differs from the original:* the last two values are 0 (the original reads past its arguments)
+Returns the distance between (x, y) and (otherX, otherY). Omitted coordinates default to zero.
 
 ### Div
 

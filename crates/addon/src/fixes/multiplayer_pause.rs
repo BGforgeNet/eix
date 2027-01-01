@@ -1,4 +1,4 @@
-//! Multiplayer pause policies, applied by the host when it handles a player's pause message.
+//! Multiplayer pause policies for player messages and native server pause requests.
 #![expect(
     unsafe_code,
     reason = "reads the server session and calls its announcement method"
@@ -10,6 +10,7 @@ use std::ffi::c_void;
 use eix_core::ei_plugin::AsiFile;
 use eix_core::eix_ini::MultiplayerPause;
 use eix_engine::game::net::{is_multiplayer_client, live_server};
+use eix_engine::game::world::World;
 use eix_engine::group::SiteWrite;
 use eix_engine::hook::{self, Context, Mode};
 
@@ -74,20 +75,38 @@ extern "C" fn disable_pausing(_: usize, ctx: &mut Context) {
     }
 }
 
+extern "thiscall" fn set_server_paused(world: *mut World, value: u8) {
+    // SAFETY: the game's server-world setter runs on the game thread with the session globals constructed.
+    if value == 0 || unsafe { live_server() }.is_none() {
+        // SAFETY: the native thiscall passes its live world in ECX.
+        unsafe { (*world).paused = value };
+    }
+}
+
 pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
     let mode = setup.options.eix.multiplayer_pause;
     match mode {
         MultiplayerPause::Original => Ok(vec![]),
-        MultiplayerPause::Disabled => Ok(vec![Labelled {
-            label: "MultiplayerPause disable pauses".to_owned(),
-            write: hook::context_hook(
-                eix_sites::C_PLAYER_SERVER_ON_PAUSE__19,
-                &[0xB9, 0x20, 0xFE, 0x7A, 0x00, 0xE8, 0x5D, 0xF9, 0xF0, 0xFF],
-                Mode::Drop,
-                disable_pausing,
-                0,
-            )?,
-        }]),
+        MultiplayerPause::Disabled => Ok(vec![
+            Labelled {
+                label: "MultiplayerPause disable pauses".to_owned(),
+                write: hook::context_hook(
+                    eix_sites::C_PLAYER_SERVER_ON_PAUSE__19,
+                    &[0xB9, 0x20, 0xFE, 0x7A, 0x00, 0xE8, 0x5D, 0xF9, 0xF0, 0xFF],
+                    Mode::Drop,
+                    disable_pausing,
+                    0,
+                )?,
+            },
+            Labelled {
+                label: "MultiplayerPause block native server pauses".to_owned(),
+                write: SiteWrite::jmp(
+                    eix_sites::C_WORLD_SET_SERVER_PAUSED,
+                    &[0x8A, 0x44, 0x24, 0x04, 0x88, 0x41, 0x6C, 0xC2, 0x04, 0x00],
+                    set_server_paused as *const () as usize,
+                )?,
+            },
+        ]),
         MultiplayerPause::Host | MultiplayerPause::Everyone => {
             let mut writes = vec![
                 Labelled {

@@ -128,13 +128,19 @@ pub struct EixIni {
     pub encumbrance: encumbrance::Settings,
     /// `[EIPlugin] AutoAim`: default attacks aim at the head. Default 0.
     pub auto_aim: bool,
+    /// `[EIPlugin] Scripts`: register the commands specific to EIPlugin. Default 1.
+    pub plugin_scripts: bool,
+    /// `[EIPlugin] Test`: register the experimental script commands.
+    pub plugin_test: bool,
+    /// `[EIPlugin] LegacyScripts`: use EIPlugin semantics for shared commands.
+    pub legacy_scripts: bool,
     /// `[EIPlugin] PK`: enable player-versus-player rules. Default 0.
     pub player_killing: bool,
     /// `[EIPlugin] Briefings`: queue a guest's local briefing completion script. Default 1.
     pub briefings: bool,
     /// `[EIPlugin] Pause`: multiplayer host pause policy. Default 0.
     pub multiplayer_pause: MultiplayerPause,
-    /// `[EIPlugin] NPlayers`: the room's upper limit and the number of portrait slots. Default 6.
+    /// `[EIPlugin] NPlayers`: the room's initial limit and the number of portrait slots. Default 6.
     pub multiplayer_limit: u8,
     /// `[EIPlugin] GraphGen`: regenerate the AI graph when entering a zone. Default 0.
     pub graph_gen: bool,
@@ -220,7 +226,11 @@ impl EixIni {
             }
         };
         let master_server = read_master("MasterServer");
-        let second_master = read_master("SecondMaster");
+        let mut second_master = read_master("SecondMaster");
+        if second_master.is_empty() && int(EI_PLUGIN_SECTION, "NewMaster", 0) != 0 {
+            second_master = "hat.gipat.ru".to_owned();
+        }
+        let legacy_scripts = int(EI_PLUGIN_SECTION, "LegacyScripts", 0) != 0;
         let mut guest_sync_vars = Vec::new();
         for name in text(EI_PLUGIN_SECTION, "GuestSyncVars")
             .split(',')
@@ -252,6 +262,9 @@ impl EixIni {
                 music,
                 encumbrance,
                 auto_aim: int(EI_PLUGIN_SECTION, "AutoAim", 0) != 0,
+                plugin_scripts: int(EI_PLUGIN_SECTION, "Scripts", 1) != 0,
+                plugin_test: int(EI_PLUGIN_SECTION, "Test", i32::from(!legacy_scripts)) != 0,
+                legacy_scripts,
                 player_killing: int(EI_PLUGIN_SECTION, "PK", 0) != 0,
                 briefings: int(EI_PLUGIN_SECTION, "Briefings", 1) != 0,
                 multiplayer_pause: MultiplayerPause::from_ini(int(EI_PLUGIN_SECTION, "Pause", 0)),
@@ -271,6 +284,18 @@ impl EixIni {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_script_defaults_keep_experimental_commands_opt_in() {
+        let default = EixIni::default();
+        assert!(default.plugin_scripts && default.plugin_test);
+        let legacy = with(EI_PLUGIN_SECTION, "LegacyScripts", 1);
+        assert!(legacy.legacy_scripts && legacy.plugin_scripts && !legacy.plugin_test);
+        assert_eq!(
+            with(EI_PLUGIN_SECTION, "NewMaster", 1).second_master,
+            "hat.gipat.ru"
+        );
+    }
 
     /// eix.ini with the one value `section` / `key` = `value`.
     fn with(section: &str, key: &str, value: i32) -> EixIni {

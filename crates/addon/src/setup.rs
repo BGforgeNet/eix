@@ -6,7 +6,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 
 use eix_core::ei_plugin::{self, AsiFile};
-use eix_core::eix_ini::EixIni;
+use eix_core::eix_ini::{EI_PLUGIN_SECTION, EixIni};
 use eix_core::mod_files::{ResConfig, mod_then_game, with_slash};
 use eix_core::options::{
     AiReg, CommandLine, ConfigReg, Environment, Options, SETTING_DWORDS, SettingValue,
@@ -177,9 +177,18 @@ const TEXT_SIZE: usize = 256;
 
 /// eix.ini of the mod folder `mod_dir` (ending in `\`, empty for no mod), else of the game folder `game_dir`
 /// (without a trailing `\`, empty when unknown); the defaults without either file.
-fn eix_ini(mod_dir: &[u8], game_dir: &[u8]) -> EixIni {
+fn eix_ini(mod_dir: &[u8], game_dir: &[u8], plugin: AsiFile) -> EixIni {
     let candidates = mod_then_game(mod_dir, game_dir, b"eix.ini");
-    let Some(file) = candidates.iter().find(|c| path(c).is_file()) else {
+    let file = candidates.iter().find(|c| path(c).is_file());
+    let legacy = mod_then_game(&[], game_dir, b"EI_Plugin.ini")
+        .into_iter()
+        .find(|c| plugin == AsiFile::Other && path(c).is_file());
+    if let Some(legacy) = &legacy {
+        log::info("options", "EI_Plugin.ini imported from", &ansi_text(legacy));
+    }
+    if let Some(file) = file {
+        log::info("options", "eix.ini read from", &ansi_text(file));
+    } else if legacy.is_none() {
         let looked: Vec<String> = candidates.iter().map(|c| ansi_text(c)).collect();
         log::info(
             "options",
@@ -187,14 +196,31 @@ fn eix_ini(mod_dir: &[u8], game_dir: &[u8]) -> EixIni {
             &looked.join(", "),
         );
         return EixIni::default();
-    };
-    let shown = ansi_text(file);
-    log::info("options", "eix.ini read from", &shown);
+    }
     let (ini, warnings) = EixIni::read(
         |section, key, default| {
-            ansi::profile_int(section.as_bytes(), key.as_bytes(), default, file)
+            let default = if let Some(legacy) = &legacy
+                && section == EI_PLUGIN_SECTION
+            {
+                match key {
+                    "LegacyScripts" => 1,
+                    "NPlayers" => ansi::profile_int(b"CONFIG", b"NPlayers", 7, legacy),
+                    "NewMaster" => ansi::profile_int(b"CONFIG", b"NewMaster", 1, legacy),
+                    "Scripts" | "Test" | "PK" | "Pause" | "AutoAim" | "GraphGen" | "Briefings"
+                    | "Fixes" => ansi::profile_int(b"CONFIG", key.as_bytes(), default, legacy),
+                    _ => default,
+                }
+            } else {
+                default
+            };
+            file.map_or(default, |file| {
+                ansi::profile_int(section.as_bytes(), key.as_bytes(), default, file)
+            })
         },
         |section, key| {
+            let Some(file) = file else {
+                return String::new();
+            };
             let buf =
                 ansi::profile_string(section.as_bytes(), key.as_bytes(), b"", TEXT_SIZE, 0, file);
             let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
@@ -202,7 +228,7 @@ fn eix_ini(mod_dir: &[u8], game_dir: &[u8]) -> EixIni {
         },
     );
     for w in &warnings {
-        log::warn("options", w, &shown);
+        log::warn("options", w, "INI settings");
     }
     ini
 }
@@ -366,7 +392,6 @@ pub(crate) fn read_for(exe_enables_t2: bool, mod_dir: Vec<u8>) -> Setup {
         );
     }
     setup.options.settings = settings;
-    setup.options.eix = eix_ini(&mod_dir, &game_dir());
     setup.autoexec_lines = autoexec_lines();
     setup.autoexec_registry_lines = registry::hkcu_multi_string(SETTINGS, "Console AutoExec")
         .map(|lines| lines.iter().map(|l| to_ansi(l)).collect())
@@ -387,6 +412,7 @@ pub(crate) fn read_for(exe_enables_t2: bool, mod_dir: Vec<u8>) -> Setup {
         fatal(&text);
     }
     setup.ei_plugin = scan_ei_plugin();
+    setup.options.eix = eix_ini(&mod_dir, &game_dir(), setup.ei_plugin);
     let asi_scan_passes = setup.ei_plugin != AsiFile::Unsupported;
     if !asi_scan_passes {
         let needs = &setup.options.config.mod_.addon_version;

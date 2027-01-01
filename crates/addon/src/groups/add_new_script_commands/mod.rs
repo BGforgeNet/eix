@@ -23,6 +23,7 @@ mod units;
 use std::ffi::{CStr, c_void};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
+use eix_core::eix_ini::EixIni;
 use eix_core::script::{self, SignatureStep};
 use eix_engine::game::mfc::{self, GameString};
 use eix_engine::game::object::EngineObject;
@@ -40,6 +41,7 @@ use crate::{log, report};
 
 /// A handler: true when the call is done, false to let the game's code for the id run.
 type Handler = fn(&Call) -> bool;
+type Record = (&'static CStr, &'static CStr, Handler);
 
 /// What a handler gets: the command and the evaluator's result slot (a `float*`, a `ScriptObjectRef**`, a
 /// `ScriptGroup**` or a `CString*`; null for a command). The original also passes the running script, which none
@@ -54,7 +56,7 @@ struct Call {
 const FIRST_NEW_ID: i32 = 300;
 
 /// The records in the original's order, then eix's own at the end: name, signature (a result letter first for a function), handler.
-const RECORDS: &[(&CStr, &CStr, Handler)] = &[
+const RECORDS: &[Record] = &[
     (c"GetPlayerOfUnit", c"Fo", units::get_player_of_unit),
     (c"GetUnitExp", c"Fo?s", units::get_unit_exp),
     (c"GetArmor", c"Foff", units::get_armor),
@@ -66,7 +68,11 @@ const RECORDS: &[(&CStr, &CStr, Handler)] = &[
     (c"Sin", c"Ff", math::sin),
     (c"Cos", c"Ff", math::cos),
     (c"Pow", c"Fff", math::pow),
-    (c"DistancePointPoint", c"Fff", math::distance_point_point),
+    (
+        c"DistancePointPoint",
+        c"Fff?f?f",
+        math::distance_point_point,
+    ),
     (c"NearestUnit", c"Offff", units::nearest_unit),
     (c"UnitsNearPoint", c"Gffff", units::units_near_point),
     (c"GSSetPlayerVar", c"fsf", commands::gs_set_player_var),
@@ -126,12 +132,18 @@ const RECORDS: &[(&CStr, &CStr, Handler)] = &[
     (c"AddMobEx", c"s?f", commands::add_mob_ex),
     (c"GSGetIniNumber", c"Fsssf", commands::gs_get_ini_number),
     (c"GSGetIniString", c"Sssss", commands::gs_get_ini_string),
+];
+
+const PLUGIN_RECORDS: &[Record] = &[
     (
         c"AddUnitToServerByIndex",
         c"fssfff",
         ei_plugin::add_unit_by_index,
     ),
     (c"InvokeScript", c"sf", ei_plugin::invoke_script),
+];
+
+const EXPERIMENTAL_RECORDS: &[Record] = &[
     (c"SaveVars", c"", ei_plugin::save_vars),
     (c"LoadVars", c"", ei_plugin::load_vars),
     (c"AddMercenary", c"ff", ei_plugin::mercenary_command),
@@ -141,6 +153,26 @@ const RECORDS: &[(&CStr, &CStr, Handler)] = &[
     (c"GSGetSyncVar", c"Ffs", ei_plugin::get_sync_var),
     (c"GSSetSyncVar", c"fsf", ei_plugin::set_sync_var),
 ];
+
+fn records() -> impl Iterator<Item = &'static Record> {
+    RECORDS
+        .iter()
+        .chain(PLUGIN_RECORDS)
+        .chain(EXPERIMENTAL_RECORDS)
+}
+
+fn legacy_handler(name: &CStr, handler: Handler) -> Handler {
+    match name.to_bytes() {
+        b"GetPlayerOfUnit" => units::legacy_get_player_of_unit,
+        b"GetUnitExp" => units::legacy_get_unit_exp,
+        b"GetArmor" => units::legacy_get_armor,
+        b"NearestUnit" => units::legacy_nearest_unit,
+        b"UnitsNearPoint" => units::legacy_units_near_point,
+        b"FloatToStr" => text::legacy_float_to_str,
+        b"StrToFloat" => text::legacy_str_to_float,
+        _ => handler,
+    }
+}
 
 /// A keyword entry's two signature pointers: a function's and a command's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -778,7 +810,7 @@ type Built = (Vec<ScriptKeyword>, Vec<Option<Handler>>, Vec<Taken>);
 ///
 /// # Safety
 /// The process must be a supported game.exe before WinMain: the game's keyword table is read in place.
-unsafe fn build_table() -> Result<Built, String> {
+unsafe fn build_table(options: &EixIni) -> Result<Built, String> {
     let mut table = Vec::with_capacity(300);
     let mut at = SCRIPT_KEYWORDS.as_ptr();
     loop {
@@ -794,8 +826,11 @@ unsafe fn build_table() -> Result<Built, String> {
         .iter()
         .map(|k| Taken::same(Signatures::of(k)))
         .collect();
-    let mut handlers: Vec<Option<Handler>> = vec![None; FIRST_NEW_ID as usize + RECORDS.len()];
-    for (index, (name, signature, handler)) in RECORDS.iter().enumerate() {
+    let active_count = RECORDS.len()
+        + usize::from(options.plugin_scripts) * PLUGIN_RECORDS.len()
+        + usize::from(options.plugin_scripts && options.plugin_test) * EXPERIMENTAL_RECORDS.len();
+    let mut handlers: Vec<Option<Handler>> = vec![None; FIRST_NEW_ID as usize + active_count];
+    for (index, &(name, signature, handler)) in records().take(active_count).enumerate() {
         let function = script::is_function_signature(signature.to_bytes());
         let existing = table.iter().position(|k| {
             // SAFETY: every entry's name is a NUL-terminated static string.
@@ -841,7 +876,11 @@ unsafe fn build_table() -> Result<Built, String> {
             }
         };
         if let Some(slot) = usize::try_from(id).ok().and_then(|i| handlers.get_mut(i)) {
-            *slot = Some(*handler);
+            *slot = Some(if options.plugin_scripts && options.legacy_scripts {
+                legacy_handler(name, handler)
+            } else {
+                handler
+            });
         }
     }
     table.push(ScriptKeyword {
@@ -857,7 +896,7 @@ pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
     report::init(&setup.options);
     let _ = MOD_DIR.set(setup.mod_dir.clone());
     // SAFETY: groups are built before WinMain, in a supported build (checked before the WinMain hook).
-    let (table, handlers, taken) = unsafe { build_table() }?;
+    let (table, handlers, taken) = unsafe { build_table(&setup.options.eix) }?;
     let address = Box::leak(table.into_boxed_slice()).as_mut_ptr() as usize;
     let _ = HANDLERS.set(handlers);
     *COPY.lock().unwrap_or_else(PoisonError::into_inner) = Some(Copy {
@@ -902,7 +941,9 @@ pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
             write: hook::context_hook(LOAD.0, &LOAD.1, Mode::After, keep_source, 0)?,
         });
     }
-    out.extend(ei_plugin::callback_hooks()?);
+    if setup.options.eix.plugin_scripts && setup.options.eix.plugin_test {
+        out.extend(ei_plugin::callback_hooks()?);
+    }
     Ok(out)
 }
 
@@ -912,7 +953,7 @@ mod tests {
 
     #[test]
     fn every_record_passes_the_originals_check() {
-        for (name, signature, _) in RECORDS {
+        for (name, signature, _) in records() {
             assert!(
                 script::signature_is_valid(signature.to_bytes()),
                 "{}",
@@ -931,7 +972,7 @@ mod tests {
             .iter()
             .filter(|e| e.source == Source::Addon)
             .collect();
-        for (name, signature, _) in RECORDS {
+        for (name, signature, _) in records() {
             let name = name.to_str().expect("record names are ASCII");
             let entry = documented
                 .iter()
@@ -943,7 +984,7 @@ mod tests {
                 "{name}"
             );
         }
-        assert_eq!(documented.len(), RECORDS.len());
+        assert_eq!(documented.len(), records().count());
     }
 
     /// SpellAddon's `castscripttrans` re-signs `Cast` after the copy is made: the copy takes the new signature, once.

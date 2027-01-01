@@ -23,8 +23,7 @@ pub(super) fn pow(call: &Call) -> bool {
     true
 }
 
-/// Four floats, though the signature has two: the original read the last two past the argument array (heap bytes);
-/// here they are 0.
+/// Distance between two points. Omitted coordinates of the second point are zero.
 pub(super) fn distance_point_point(call: &Call) -> bool {
     call.set_float(script::distance(
         call.float(0),

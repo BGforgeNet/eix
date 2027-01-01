@@ -14,7 +14,9 @@ use eix_core::ei_plugin::{
     AsiFile, GUEST_SYNC_EVENT_PREFIX, GUEST_SYNC_MAX_VARIABLES, GUEST_SYNC_NAME_MAX,
     guest_sync_name,
 };
-use eix_engine::game::player::{PlayerClient, PlayerServer, SERVER_MESSAGE_STREAM};
+use eix_engine::game::player::{
+    NamedFloatTable, PlayerClient, PlayerServer, SERVER_MESSAGE_STREAM,
+};
 use eix_engine::game::stream;
 use eix_engine::hook::{self, Context, Mode};
 use eix_sites as sites;
@@ -23,6 +25,7 @@ use crate::groups::{BuildError, Labelled};
 use crate::setup::Setup;
 
 const VARIABLE: u8 = 0x0A;
+const LEGACY_SERVER_VARIABLE: u8 = 0x10;
 const SET: u8 = 1;
 
 static ALLOWED: OnceLock<Vec<String>> = OnceLock::new();
@@ -143,6 +146,30 @@ extern "C" fn receive_variable(_: usize, ctx: &mut Context) {
     ctx.resume = sites::C_PLAYER_SERVER_RECEIVE_MESSAGES__128;
 }
 
+extern "C" fn receive_legacy_server_variable(_: usize, ctx: &mut Context) {
+    if ctx.ecx.to_le_bytes().first() != Some(&LEGACY_SERVER_VARIABLE) {
+        return;
+    }
+    ctx.resume = sites::C_PLAYER_CLIENT_DISPATCH_MESSAGES__8A;
+    let client = ctx.esi as *mut PlayerClient;
+    // SAFETY: DispatchMessages keeps its live client in ESI while reading the server's stream.
+    let player = unsafe { (*client).player };
+    if player.is_null() {
+        return;
+    }
+    let Some((name, value)) = read_variable(|bytes| {
+        // SAFETY: the current server message's stream is open for this client.
+        unsafe { PlayerClient::read_message(client, bytes) }
+    }) else {
+        return;
+    };
+    // SAFETY: the native player owns the live variable table.
+    let table = unsafe { &raw mut (*player).variables };
+    // SAFETY: the constructed table and validated name live through the native setter.
+    unsafe { NamedFloatTable::set(table, &name, value) };
+    ctx.resume = sites::C_PLAYER_CLIENT_DISPATCH_MESSAGES__1F;
+}
+
 pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
     let (capability, _) = hook::redirect_call(
         sites::C_PLAYER_CLIENT_ON_STRING_EVENT__32,
@@ -165,6 +192,19 @@ pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
             write: capability,
         },
     ];
+    let options = &setup.options.eix;
+    if options.plugin_scripts && options.plugin_test && options.legacy_scripts {
+        writes.push(Labelled {
+            label: "GuestSyncVars read legacy server variables".to_owned(),
+            write: hook::context_hook(
+                sites::C_PLAYER_CLIENT_DISPATCH_MESSAGES__3C,
+                &[0x8B, 0x4C, 0x24, 0x0C, 0x8B, 0x56, 0x28],
+                Mode::Before,
+                receive_legacy_server_variable,
+                0,
+            )?,
+        });
+    }
     if !setup.options.eix.guest_sync_vars.is_empty() {
         writes.push(Labelled {
             label: "GuestSyncVars receive the sender's variable".to_owned(),
