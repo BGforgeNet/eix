@@ -4,8 +4,7 @@
 
 ### Added
 
-- A built-in [EI_Plugin](docs/ei-plugin.md), set under `[EIPlugin]` in [eix.ini](docs/eix-ini.md#eiplugin). Without
-  an external EI_Plugin ASI, the game folder's `EI_Plugin.ini` supplies the defaults.
+- A built-in [EI_Plugin](docs/ei-plugin.md), set under `[EIPlugin]` in [eix.ini](docs/eix-ini.md#eiplugin).
   - [Multiplayer](docs/ei-plugin.md#multiplayer): up to 12 players (`NPlayers`), damage and looting across parties
     (`PK`), who may pause and resume (`Pause`), and the master server and a second master for public games.
   - [Gameplay](docs/ei-plugin.md#gameplay): `AutoAim`, off by default, aims plain attacks at the head. `Fixes`, on
@@ -13,12 +12,22 @@
     sex and falls back to a neutral portrait.
   - [Graph generation](docs/ei-plugin.md#graph-generation): `GraphGen`, off by default, updates the AI graph in each
     zone's `.mob` on entry and keeps the first input as `.mob.bak`.
-  - [Script commands](docs/ei-plugin.md#scripting): `AddUnitToServerByIndex` and `InvokeScript`; with `Test=1` also
-    `SaveVars`, `LoadVars`, `SetCallback`, `CBGetObjectArg`, `GSGetSyncVar`, `GSSetSyncVar`, `AddMercenary` and
-    `RemoveMercenary`. `LegacyScripts` selects EI_Plugin's behaviour for the commands both share, and
-    `GuestSyncVars` lets guests write the listed variables for their own player.
+  - [Script commands](docs/ei-plugin.md#scripting), on by default: `AddUnitToServerByIndex` and `InvokeScript`, and
+    with `Test` (on unless `LegacyScripts` is) `SaveVars`, `LoadVars`, `SetCallback`, `CBGetObjectArg`,
+    `GSGetSyncVar`, `GSSetSyncVar`, `AddMercenary` and `RemoveMercenary`. `LegacyScripts` selects EI_Plugin's
+    behaviour for the commands both share, and `GuestSyncVars` lets guests write the listed variables for their own
+    player.
   - A multiplayer guest runs a briefing's completion script as it reports the completion (`Briefings`, on by
     default).
+  - Without an external EI_Plugin ASI, an `EI_Plugin.ini` in the game folder supplies the defaults, and its presence
+    alone changes three: `NPlayers` to 7, `LegacyScripts` to 1 and the second master to `hat.gipat.ru`, where the
+    file sets none of them. eix then looks the server up at start and sends it the announcements of public games,
+    with the players' names. `SecondMaster=` in eix.ini turns the second master off.
+
+### Changed
+
+- [DistancePointPoint](docs/scripting.md#distancepointpoint) takes an optional second point; without one it still
+  measures to the origin.
 
 ## 0.3.3
 

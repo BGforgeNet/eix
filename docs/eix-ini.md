@@ -2,8 +2,8 @@
 
 eix's own settings, in `eix.ini` in the mod's folder (`Mods\<mod>`, beside its `config.reg`). Without one there, or
 with no mod selected, eix reads the game folder's (beside `spelladdon.ini`); it reads one of the two, without merging
-them. Without either file, keys take their defaults. The package's copy holds every key at its default. The legacy
-`EI_Plugin.ini` can supply defaults for the [EIPlugin](#eiplugin) section.
+them. Without either file, keys take their defaults. The package's copy holds every key at its default, with the
+[EIPlugin](#eiplugin) keys that a legacy `EI_Plugin.ini` can supply commented out, so that its values apply.
 
 addon.log names the file read, or the places looked in when there is none, and each value left out with the reason.
 
