@@ -404,6 +404,19 @@ const _: () = {
 };
 
 impl PlayerServer {
+    /// Sends the messages waiting for this player's client.
+    ///
+    /// # Safety
+    /// As for set_variable.
+    pub unsafe fn flush(this: *mut Self) {
+        // SAFETY: Flush is a thiscall with no stack arguments.
+        let f = unsafe {
+            code::<unsafe extern "thiscall" fn(*mut Self)>(eix_sites::C_PLAYER_SERVER_FLUSH)
+        };
+        // SAFETY: the caller guarantees the player's live server half and the game thread.
+        unsafe { f(this) };
+    }
+
     /// Sets the player's variable `name` and sends it: `CPlayerServer::SetVariable` 0x66EE10 (thiscall, the name and
     /// the float on the stack, `ret 8`).
     ///

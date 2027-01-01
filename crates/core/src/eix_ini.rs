@@ -69,6 +69,34 @@ pub const MUSIC_SECTION: &str = "Music";
 /// The section for the built-in EI_Plugin options.
 pub const EI_PLUGIN_SECTION: &str = "EIPlugin";
 
+/// Player limit before any EIPlugin setting applies.
+pub const DEFAULT_MULTIPLAYER_LIMIT: u8 = 6;
+
+/// Who can pause and resume a hosted multiplayer game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MultiplayerPause {
+    /// The game's pause rules.
+    #[default]
+    Original,
+    /// The host can pause and resume; both actions are announced.
+    Host,
+    /// All players can pause and resume; both actions are announced.
+    Everyone,
+    /// Ignore new pause requests. A paused game can always resume.
+    Disabled,
+}
+
+impl MultiplayerPause {
+    fn from_ini(value: i32) -> Self {
+        match value {
+            1 => Self::Host,
+            2 => Self::Everyone,
+            3 => Self::Disabled,
+            _ => Self::Original,
+        }
+    }
+}
+
 /// `[Music]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Music {
@@ -88,7 +116,7 @@ pub struct DebugChecks {
 }
 
 /// Everything eix.ini sets; a missing file or key takes the defaults.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EixIni {
     /// `[EngineFixes]`.
     pub fixes: FixSettings,
@@ -100,6 +128,18 @@ pub struct EixIni {
     pub encumbrance: encumbrance::Settings,
     /// `[EIPlugin] AutoAim`: default attacks aim at the head. Default 0.
     pub auto_aim: bool,
+    /// `[EIPlugin] Briefings`: queue a guest's local briefing completion script. Default 1.
+    pub briefings: bool,
+    /// `[EIPlugin] Pause`: multiplayer host pause policy. Default 0.
+    pub multiplayer_pause: MultiplayerPause,
+    /// `[EIPlugin] NPlayers`: the room's upper limit and the number of portrait slots. Default 6.
+    pub multiplayer_limit: u8,
+    /// `[EIPlugin] GraphGen`: regenerate the AI graph when entering a zone. Default 0.
+    pub graph_gen: bool,
+    /// `[EIPlugin] MasterServer`: a DNS name or IPv4 address for the multiplayer list. Empty uses the game's setting.
+    pub master_server: String,
+    /// `[EIPlugin] Fixes`: use decimal item damage and refresh other units' skins. Default 1.
+    pub plugin_fixes: bool,
     /// `[Debug]`.
     pub debug: DebugChecks,
 }
@@ -144,6 +184,31 @@ impl EixIni {
             load(encumbrance::RUN_DRAIN_KEY, d.run_drain),
         );
         warnings.extend(more);
+        let player_limit = int(
+            EI_PLUGIN_SECTION,
+            "NPlayers",
+            i32::from(DEFAULT_MULTIPLAYER_LIMIT),
+        );
+        let multiplayer_limit = match u8::try_from(player_limit) {
+            Ok(limit @ 1..=12) => limit,
+            _ => {
+                warnings.push(format!(
+                    "[EIPlugin] NPlayers={player_limit} is outside 1..=12"
+                ));
+                DEFAULT_MULTIPLAYER_LIMIT
+            }
+        };
+        let master = text(EI_PLUGIN_SECTION, "MasterServer");
+        let master = master.trim();
+        let master_server = if master
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.'))
+        {
+            master.to_owned()
+        } else {
+            warnings.push("[EIPlugin] MasterServer must be a DNS name or IPv4 address".to_owned());
+            String::new()
+        };
         let debug = DebugChecks {
             sector_map_check: int(DEBUG_SECTION, "SectorMapCheck", 0).cast_unsigned(),
         };
@@ -154,6 +219,12 @@ impl EixIni {
                 music,
                 encumbrance,
                 auto_aim: int(EI_PLUGIN_SECTION, "AutoAim", 0) != 0,
+                briefings: int(EI_PLUGIN_SECTION, "Briefings", 1) != 0,
+                multiplayer_pause: MultiplayerPause::from_ini(int(EI_PLUGIN_SECTION, "Pause", 0)),
+                multiplayer_limit,
+                graph_gen: int(EI_PLUGIN_SECTION, "GraphGen", 0) != 0,
+                master_server,
+                plugin_fixes: int(EI_PLUGIN_SECTION, "Fixes", 1) != 0,
                 debug,
             },
             warnings,

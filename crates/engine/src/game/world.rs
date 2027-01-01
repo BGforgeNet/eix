@@ -89,6 +89,41 @@ const _: () = {
 };
 
 impl World {
+    /// Places a named unit of the given prototype at `position` through the server world's spawn path.
+    ///
+    /// # Safety
+    /// `this` must be the live server world with a zone loaded, on the game's thread.
+    pub unsafe fn add_named_unit(
+        this: *mut Self,
+        name: &CStr,
+        prototype: &CStr,
+        display_name: &CStr,
+        position: &Vector3,
+    ) {
+        // SAFETY: TextKeyFromName takes the name in ECX and returns its integer key.
+        let text_key = unsafe {
+            code::<unsafe extern "fastcall" fn(*const u8) -> u32>(eix_sites::TEXT_KEY_FROM_NAME)
+        };
+        // SAFETY: AddUnitToServer takes this in ECX and the four arguments on the stack, then returns with ret 0x10.
+        let add = unsafe {
+            code::<unsafe extern "thiscall" fn(*mut Self, u32, *const u8, *const u8, *const Vector3)>(
+                eix_sites::C_WORLD_SERVER_ADD_UNIT_TO_SERVER,
+            )
+        };
+        // SAFETY: the caller guarantees the game's thread, and the name lives through the call.
+        let key = unsafe { text_key(name.as_ptr().cast()) };
+        // SAFETY: the caller guarantees the world and thread, and the remaining arguments live through the call.
+        unsafe {
+            add(
+                this,
+                key,
+                prototype.as_ptr().cast(),
+                display_name.as_ptr().cast(),
+                position,
+            )
+        };
+    }
+
     /// The world's player manager: virtual slot 20 (vtable +0x50), which `CWorldServer::GetPlayer` 0x594180 and
     /// `AwardExperience` (0x591206) call.
     ///

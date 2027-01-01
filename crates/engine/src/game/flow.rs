@@ -12,6 +12,19 @@ fn game_flow() -> *mut c_void {
     eix_sites::DATA_7AFEA5.ptr()
 }
 
+/// Returns the network client's local party to the multiplayer hero file.
+///
+/// # Safety
+/// The process must be a supported game.exe, on the game's thread, with its client world constructed.
+pub unsafe fn return_local_party() {
+    // SAFETY: ReturnLocalParty takes the game flow in ECX and has no stack arguments.
+    let f = unsafe {
+        code::<unsafe extern "thiscall" fn(*mut c_void)>(eix_sites::GAME_FLOW_RETURN_LOCAL_PARTY)
+    };
+    // SAFETY: the caller guarantees the build, thread and client world.
+    unsafe { f(eix_sites::DATA_7AFE20.ptr()) };
+}
+
 /// Stops the sounds playing: `GameStopSounds` 0x578920 (thiscall, one flag on the stack, `ret 4`).
 ///
 /// # Safety

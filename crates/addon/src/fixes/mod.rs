@@ -13,6 +13,7 @@ use crate::setup::Setup;
 
 mod accepted_skills;
 mod auto_aim;
+mod briefing_completion;
 mod briefing_text;
 mod cast_target_gone;
 mod diplomacy_sides;
@@ -23,16 +24,21 @@ mod exit_index;
 mod fatal_error_exit;
 mod find_handle_leak;
 mod full_screen_fallback;
+mod graph_gen;
 mod heap_padding;
 mod keep_window;
 mod kill_script_outside;
 mod load_failure_leaks;
 mod lowercase_table;
 mod mapped_file_message;
+mod master_server;
 mod missing_player_mode;
 mod morph_offsets;
+mod multiplayer_pause;
+mod multiplayer_slots;
 mod no_audio_device;
 mod player_list_on_join;
+mod plugin_fixes;
 mod point_light_overflow;
 mod present_failure;
 mod quest_sort;
@@ -186,6 +192,28 @@ const MOD_SETTINGS: &[(&str, Option<Switch>, Build)] = &[
         show_tutorial_default::build,
     ),
     ("AutoAim", Some(auto_aim::off), auto_aim::build),
+    (
+        "BriefingCompletion",
+        Some(briefing_completion::off),
+        briefing_completion::build,
+    ),
+    (
+        "MultiplayerPause",
+        Some(multiplayer_pause::off),
+        multiplayer_pause::build,
+    ),
+    (
+        "MultiplayerSlots",
+        Some(multiplayer_slots::off),
+        multiplayer_slots::build,
+    ),
+    ("ZoneGraph", Some(graph_gen::off), graph_gen::build),
+    (
+        "MasterServer",
+        Some(master_server::off),
+        master_server::build,
+    ),
+    ("PluginFixes", Some(plugin_fixes::off), plugin_fixes::build),
 ];
 
 /// Checks for engine defects, each off unless eix.ini's `[Debug]` sets it: a check also looks at the game without the
@@ -304,7 +332,17 @@ mod tests {
     fn engine_fixes_0_leaves_only_the_mod_settings_and_the_debug_checks() {
         assert_eq!(
             names(0),
-            ["ShowTutorialDefault", "AutoAim", "SectorMapCheck"]
+            [
+                "ShowTutorialDefault",
+                "AutoAim",
+                "BriefingCompletion",
+                "MultiplayerPause",
+                "MultiplayerSlots",
+                "ZoneGraph",
+                "MasterServer",
+                "PluginFixes",
+                "SectorMapCheck"
+            ]
         );
     }
 
@@ -330,6 +368,9 @@ mod tests {
         setup.options.config.mod_.show_tutorial_default = Some(0);
         // The one that builds only for a side the game does not have.
         setup.options.eix.fixes.unit_shadow_resolution = 128;
+        setup.options.eix.multiplayer_limit = 8;
+        setup.options.eix.multiplayer_pause = eix_core::eix_ini::MultiplayerPause::Everyone;
+        setup.options.eix.master_server = "127.0.0.1".to_owned();
         let mut built = 0;
         let writes = selected(1)
             .flat_map(|&(name, _, build)| {

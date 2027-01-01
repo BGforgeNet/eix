@@ -8,6 +8,7 @@
 )]
 
 use core::ffi::{CStr, c_void};
+use core::mem::offset_of;
 
 use eix_sites::Site;
 
@@ -64,6 +65,38 @@ pub unsafe fn announce(server: *mut c_void, text: &CStr) {
     };
     // SAFETY: the caller guarantees the server and the thread; `text` is NUL-terminated and outlives the call.
     unsafe { f(server, text.as_ptr().cast(), 0) }
+}
+
+/// Byte range consumed by the server's variable lookup.
+#[repr(C)]
+struct VariableName {
+    begin: *const u8,
+    end: *const u8,
+}
+
+const _: () = {
+    assert!(offset_of!(VariableName, begin) == 0);
+    assert!(offset_of!(VariableName, end) == 4);
+};
+
+/// Looks up a variable of the hosted session, with the game's default for an unknown name.
+///
+/// # Safety
+/// `server` must be the live game server, on the game's thread.
+pub unsafe fn session_variable(server: *mut c_void, name: &CStr) -> f32 {
+    let bytes = name.to_bytes();
+    let range = VariableName {
+        begin: bytes.as_ptr(),
+        end: bytes.as_ptr().wrapping_add(bytes.len()),
+    };
+    // SAFETY: GetVariable takes a reference to the name range and returns a float in ST0.
+    let get = unsafe {
+        code::<unsafe extern "thiscall" fn(*mut c_void, *const VariableName) -> f32>(
+            eix_sites::SERVER_SESSION_GET_VARIABLE,
+        )
+    };
+    // SAFETY: the caller guarantees the session and thread, and the name range lives through the call.
+    unsafe { get(server, &raw const range) }
 }
 
 /// A delta stream; only the game makes one, and its layout stays the game's.

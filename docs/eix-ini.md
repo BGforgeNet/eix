@@ -79,9 +79,15 @@ RunDrain=100
 | Key | Value |
 |---|---|
 | `AutoAim` | 0 (default): use the game's random target part. A nonzero value makes plain attacks and attacks issued by the player-mode AI aim at the head. The numpad can still select a body part for a manual attack. |
+| `Briefings` | 1 (default): a multiplayer guest queues the local completion script when it sends a briefing completion to the server. 0: use the game's normal completion. |
+| `Pause` | 0 (default): normal multiplayer pause rules. 1: the host controls pause and resume. 2: all players can pause and resume. 3: refuse new pauses. Modes 1 and 2 announce both actions. This setting is read by the host. |
+| `NPlayers` | 1 to 12, default 6. Sets the maximum and initial value of the host's player slider. Above 7, players with this setting use compact portraits. |
+| `GraphGen` | 0 (default): load the zone's graph as usual. 1: a modmaker's mode that generates a `.grp` beside each zone's mob on entry, then reloads the zone. |
+| `MasterServer` | Empty (default): use the game's multiplayer master server setting. A DNS name or IPv4 address uses that server for listing and registering public games. |
+| `Fixes` | 1 (default): show decimal item damage and refresh skins for units other than the hero. 0: use the game's handling. |
 
-This setting takes effect independently of `[EngineFixes] Enabled`. If the game folder contains a detected
-`EI_Plugin.asi` build, the external plugin controls the option through its own INI.
+These settings take effect independently of `[EngineFixes] Enabled`. If the game folder contains a detected
+`EI_Plugin.asi` build, the external plugin controls these options through its own INI.
 
 ## Debug
 

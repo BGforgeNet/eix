@@ -44,7 +44,10 @@ const _: () = {
 pub struct MapObject {
     /// Position and rotation.
     pub transform: TransformObject,
-    _unknown54: [u8; 0xC4 - 0x54],
+    _unknown54: [u8; 0x94 - 0x54],
+    /// Client figure data read by RefreshSkins; null when the unit has no figure.
+    pub figure: *mut c_void,
+    _unknown98: [u8; 0xC4 - 0x98],
     /// The figure's scale: per raise `UnitStats::RaiseStrength` 0x529090 adds 0.2 to x and `RaiseDexterity` 0x529220
     /// takes 0.2 from y (+0xC8), stopping at 0.
     pub scale: Vector3,
@@ -75,6 +78,8 @@ pub struct MapObject {
 const _: () = {
     assert!(offset_of!(MapObject, transform) == 0x0);
     assert!(offset_of!(MapObject, _unknown54) == 0x54);
+    assert!(offset_of!(MapObject, figure) == 0x94);
+    assert!(offset_of!(MapObject, _unknown98) == 0x98);
     assert!(offset_of!(MapObject, scale) == 0xC4);
     assert!(offset_of!(MapObject, _unknownd0) == 0xD0);
     assert!(offset_of!(MapObject, companion) == 0x170);

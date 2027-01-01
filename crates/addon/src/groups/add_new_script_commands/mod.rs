@@ -1,4 +1,4 @@
-//! AddNewScriptCommands: 71 script functions and commands, the `?` and `+` signature letters, a stricter keyword
+//! AddNewScriptCommands: new script functions and commands, the `?` and `+` signature letters, a stricter keyword
 //! match, and script load errors in addon.log.
 //!
 //! The keyword table (0x78BCA0, up to 300 ids) is copied and extended with the addon's records: a record whose name
@@ -15,6 +15,7 @@
 )]
 
 mod commands;
+mod ei_plugin;
 mod math;
 mod text;
 mod units;
@@ -53,7 +54,7 @@ struct Call {
 const FIRST_NEW_ID: i32 = 300;
 
 /// The records in the original's order, then eix's own at the end: name, signature (a result letter first for a function), handler.
-const RECORDS: [(&CStr, &CStr, Handler); 71] = [
+const RECORDS: &[(&CStr, &CStr, Handler)] = &[
     (c"GetPlayerOfUnit", c"Fo", units::get_player_of_unit),
     (c"GetUnitExp", c"Fo?s", units::get_unit_exp),
     (c"GetArmor", c"Foff", units::get_armor),
@@ -125,6 +126,18 @@ const RECORDS: [(&CStr, &CStr, Handler); 71] = [
     (c"AddMobEx", c"s?f", commands::add_mob_ex),
     (c"GSGetIniNumber", c"Fsssf", commands::gs_get_ini_number),
     (c"GSGetIniString", c"Sssss", commands::gs_get_ini_string),
+    (
+        c"AddUnitToServerByIndex",
+        c"fssfff",
+        ei_plugin::add_unit_by_index,
+    ),
+    (c"InvokeScript", c"sf", ei_plugin::invoke_script),
+    (c"SaveVars", c"", ei_plugin::save_vars),
+    (c"LoadVars", c"", ei_plugin::load_vars),
+    (c"SetCallback", c"fs", ei_plugin::set_callback),
+    (c"CBGetObjectArg", c"Off", ei_plugin::callback_object),
+    (c"GSGetSyncVar", c"Ffs", ei_plugin::get_sync_var),
+    (c"GSSetSyncVar", c"fsf", ei_plugin::set_sync_var),
 ];
 
 /// A keyword entry's two signature pointers: a function's and a command's.
@@ -887,6 +900,7 @@ pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
             write: hook::context_hook(LOAD.0, &LOAD.1, Mode::After, keep_source, 0)?,
         });
     }
+    out.extend(ei_plugin::callback_hooks()?);
     Ok(out)
 }
 

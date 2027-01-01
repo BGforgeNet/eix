@@ -672,6 +672,17 @@ function DistanceUnitPoint(unit: object, x: number, y: number): number
 
 Returns the straight distance between an object and a point.
 
+### AddUnitToServerByIndex
+
+```ts
+function AddUnitToServerByIndex(index: number, prototype: string, displayName: string, x: number, y: number, z: number): void
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+Places a unit as AddUnitToServer does, with the internal name `unit_<index>`. The index is truncated and formatted as an
+unsigned decimal integer.
+
 ### DistanceUnitUnit
 
 ```ts
@@ -2226,6 +2237,27 @@ function GSGetPlayerVar(player: number, name: string): number
 
 Returns a numeric variable of a player.
 
+### GSGetSyncVar
+
+```ts
+function GSGetSyncVar(player: number, name: string): number
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+On the host, reads the player's variable. On a guest, reads the local player's copy, regardless of the player argument.
+Returns 0 when the variable or player is missing.
+
+### GSSetSyncVar
+
+```ts
+function GSSetSyncVar(player: number, name: string, value: number): void
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+For host scripts. Sets the player's variable and sends it to that player's client with the game's variable message.
+
 ### GSGetVar
 
 ```ts
@@ -2291,6 +2323,28 @@ function GSSetVar(player: number, name: string, value: number): void
 <span class="eix">eix</span> SpellAddon option `[speed] gssetvar`.
 
 Also sets the update period for names with `peed` at characters 4 to 7. The variable is still stored normally.
+
+### LoadVars
+
+```ts
+function LoadVars(): void
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+In a hosted multiplayer game, restores the in-memory snapshot of session variables `var_0` to `var_9` taken by SaveVars.
+The world's script applies the values.
+
+### SaveVars
+
+```ts
+function SaveVars(): void
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+Takes an in-memory snapshot of session variables `var_0` to `var_9` for LoadVars and returns the local network party to
+its hero file.
 
 ### GSSetVarMax
 
@@ -2768,6 +2822,40 @@ function LeaveToZone(player: number, zone: string, entry: number): void
 
 Moves the player, every party and the wagon, to the zone, at its entry place `entry` (the numbers are in
 `Res/texts.res/map.txt`).
+
+### CBGetObjectArg
+
+```ts
+function CBGetObjectArg(event: number, index: number): object
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+Gets an object from the latest callback of event 0. Index 0 is the attacker and index 1 is the unit that died. An
+unavailable object or any other event or index returns null.
+
+### SetCallback
+
+```ts
+function SetCallback(event: number, text: string): void
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+Registers a script for event 0, death in combat. Use an empty string to clear it. Quote the callback's strings with
+single quotes or backticks as in InvokeScript.
+
+### InvokeScript
+
+```ts
+function InvokeScript(text: string, count: number): void
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+Queues the supplied script for the current world, once per rounded count. A nonpositive count does nothing. Single
+quotes and backticks in text become double quotes. For example, `InvokeScript("WorldScript(ConsoleString('Hello!'))",2)`
+queues two copies.
 
 ### PauseGame
 

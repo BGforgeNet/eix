@@ -66,7 +66,7 @@ fn load_game_data(multi: bool) {
 }
 
 /// Builds the graph of the loaded zone and writes it for `mob`; the exit code.
-fn build_and_save(mob: &CStr) -> i32 {
+pub(crate) fn build_and_save(mob: &CStr) -> i32 {
     // SAFETY: a zone is loaded into the server world.
     unsafe { World::remove_all_units(SERVER_WORLD.as_ptr()) };
     // SAFETY: the region map and the AI map of the loaded zone.

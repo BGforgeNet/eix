@@ -156,6 +156,22 @@ const _: () = {
 pub const MISSION_SCRIPT: Global<Script> = Global::at(eix_sites::DATA_7C27D4);
 
 impl Script {
+    /// Compiles and queues a script fragment in a running world without resetting its script.
+    ///
+    /// # Safety
+    /// The process must be a supported game.exe, on the game's thread; `this` must be a constructed script.
+    pub unsafe fn append_text(this: *mut Self, text: &CStr) -> bool {
+        let mut string = core::mem::MaybeUninit::<GameString>::uninit();
+        // SAFETY: the caller guarantees the build and thread, and the string storage is writable.
+        unsafe { mfc::construct(string.as_mut_ptr(), text) };
+        // SAFETY: the caller guarantees the script, and the constructed string lives through compilation.
+        unsafe { Self::load_text(this, string.as_ptr(), 1) };
+        // SAFETY: the string was constructed above and is no longer needed.
+        unsafe { mfc::destroy(string.as_mut_ptr()) };
+        // SAFETY: the caller guarantees a live script. Load clears the error code before compiling.
+        unsafe { (*this).error_code == 0 }
+    }
+
     /// Loads a script file into the script: `CScript::LoadFile` 0x4D36F0 (thiscall, the path on the stack, `ret 4`);
     /// false on an error, which [`error_text`](Self::error_text) and [`error_line`](Self::error_line) then hold.
     ///

@@ -16,6 +16,8 @@ use crate::setup::{self, Setup, ansi, path};
 mod aigraph;
 mod check;
 
+pub(crate) use aigraph::build_and_save as save_zone_graph;
+
 /// What the parse before the patch groups decided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Early {
