@@ -3,9 +3,10 @@
 
 use std::cell::Cell;
 use std::ffi::{CStr, c_void};
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::ops::Range;
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -26,6 +27,7 @@ static NEW_ZONE: AtomicUsize = AtomicUsize::new(0);
 
 const GRAPH_BLOCK: u32 = 0x3141_5926;
 const BLOCK_HEADER: usize = 8;
+const FILE_SHARE_DELETE: u32 = 4;
 
 thread_local! {
     static GENERATING: Cell<bool> = const { Cell::new(false) };
@@ -116,9 +118,13 @@ fn update_mob(mob: &Path, graph: &[u8]) -> io::Result<()> {
         .filter(|&length| length > BLOCK_HEADER as u32)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid AI graph length"))?;
     let temporary = mob.with_added_extension("eix-graph.tmp");
+    // Keep other writers out while allowing the final rename with this handle open.
+    // A previous process may have left an incomplete staged file.
     let mut output = OpenOptions::new()
         .write(true)
-        .create_new(true)
+        .create(true)
+        .truncate(true)
+        .share_mode(FILE_SHARE_DELETE)
         .open(&temporary)?;
     let result = (|| {
         let original = fs::read(mob)?;
@@ -129,16 +135,32 @@ fn update_mob(mob: &Path, graph: &[u8]) -> io::Result<()> {
         output.write_all(graph)?;
         output.write_all(&original[block.end..])?;
         output.sync_all()?;
-        drop(output);
-
-        // Keep the first input as .mob.bak. Renaming the staged file over the MOB leaves the backup intact.
-        let backup = mob.with_added_extension("bak");
-        match fs::hard_link(mob, &backup) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists && backup.is_file() => {}
-            Err(error) => return Err(error),
-        }
+        backup_mob(mob, &original)?;
         fs::rename(&temporary, mob)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
+fn backup_mob(mob: &Path, original: &[u8]) -> io::Result<()> {
+    let backup = mob.with_added_extension("bak");
+    match fs::metadata(&backup) {
+        Ok(metadata) if metadata.is_file() => return Ok(()),
+        Ok(_) => return Err(io::Error::other("MOB backup path is not a file")),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+
+    // The staged graph handle serializes updates to both files. Publish a complete, independent backup.
+    let temporary = mob.with_added_extension("eix-graph.bak.tmp");
+    let result = (|| {
+        let mut output = File::create(&temporary)?;
+        output.write_all(original)?;
+        output.sync_all()?;
+        drop(output);
+        fs::rename(&temporary, backup)
     })();
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
@@ -196,8 +218,24 @@ mod tests {
         let directory = std::env::temp_dir().join(format!("eix-graph-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
         let mob = directory.join("sample.mob");
+        let backup = mob.with_added_extension("bak");
         let original = [0x00, 0xA0, 0, 0, 9, 0, 0, 0, 0xED];
         fs::write(&mob, original).unwrap();
+        fs::create_dir(&backup).unwrap();
+        assert!(update_mob(&mob, b"cannot back up").is_err());
+        assert_eq!(fs::read(&mob).unwrap(), original);
+        fs::remove_dir(&backup).unwrap();
+
+        fs::write(
+            mob.with_added_extension("eix-graph.tmp"),
+            b"interrupted update",
+        )
+        .unwrap();
+        fs::write(
+            mob.with_added_extension("eix-graph.bak.tmp"),
+            b"interrupted backup",
+        )
+        .unwrap();
 
         update_mob(&mob, b"old graph").unwrap();
         update_mob(&mob, b"replacement graph").unwrap();
@@ -209,7 +247,7 @@ mod tests {
             &updated[graph.start + BLOCK_HEADER..graph.end],
             b"replacement graph"
         );
-        assert_eq!(fs::read(mob.with_added_extension("bak")).unwrap(), original);
+        assert_eq!(fs::read(backup).unwrap(), original);
 
         let invalid = &original[..8];
         fs::write(&mob, invalid).unwrap();
@@ -219,6 +257,7 @@ mod tests {
         );
         assert_eq!(fs::read(&mob).unwrap(), invalid);
         assert!(!mob.with_added_extension("eix-graph.tmp").exists());
+        assert!(!mob.with_added_extension("eix-graph.bak.tmp").exists());
         fs::remove_dir_all(directory).unwrap();
     }
 }
