@@ -226,11 +226,7 @@ mod tests {
         assert_eq!(fs::read(&mob).unwrap(), original);
         fs::remove_dir(&backup).unwrap();
 
-        fs::write(
-            mob.with_added_extension("eix-graph.tmp"),
-            b"interrupted update",
-        )
-        .unwrap();
+        fs::write(mob.with_added_extension("eix-graph.tmp"), [0xAA; 64]).unwrap();
         fs::write(
             mob.with_added_extension("eix-graph.bak.tmp"),
             b"interrupted backup",
