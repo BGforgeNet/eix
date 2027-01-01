@@ -1809,6 +1809,7 @@ pub const DATA_7B00D0: Site = Site::new(0x7B_00D0);
 pub const DATA_7B01F4: Site = Site::new(0x7B_01F4);
 pub const DATA_7B23C8: Site = Site::new(0x7B_23C8);
 pub const DATA_7C27D4: Site = Site::new(0x7C_27D4);
+pub const SERVER_WORLD_ZONE_MODE: Site = Site::new(0x7C_2CC4);
 pub const DATA_7C2CD0: Site = Site::new(0x7C_2CD0);
 pub const DATA_7C53F8: Site = Site::new(0x7C_53F8);
 pub const G_LOADING_MOVIE_OFF: Site = Site::new(0x7C_554C);

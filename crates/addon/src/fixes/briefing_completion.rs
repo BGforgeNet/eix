@@ -8,10 +8,13 @@ use std::ffi::CStr;
 
 use eix_core::ei_plugin::AsiFile;
 use eix_engine::game::script::{MISSION_SCRIPT, Script};
+use eix_engine::game::world::SERVER_WORLD_ZONE_MODE;
 use eix_engine::hook::{self, Context, Mode};
 
 use crate::groups::{BuildError, Labelled};
 use crate::setup::{Setup, c_string_until_nul};
+
+const BASE_ZONE_MODE: u32 = 3;
 
 pub(super) fn off(setup: &Setup) -> Option<String> {
     if !setup.options.eix.briefings {
@@ -46,8 +49,16 @@ extern "C" fn queue(_: usize, ctx: &mut Context) {
         ]
         .concat(),
     );
+    let script = MISSION_SCRIPT.as_ptr();
     // SAFETY: CompleteBriefing runs on the game's thread, with its world script constructed.
-    unsafe { Script::append_text(MISSION_SCRIPT.as_ptr(), &command) };
+    unsafe { Script::append_text(script, &command) };
+    // SAFETY: the live server world owns this mode word, including for a guest's local base.
+    if unsafe { SERVER_WORLD_ZONE_MODE.read() } == BASE_ZONE_MODE {
+        for _ in 0..5 {
+            // SAFETY: the briefing's script is live on the game's thread, as on the host's completion path.
+            unsafe { Script::tick(script) };
+        }
+    }
 }
 
 pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {

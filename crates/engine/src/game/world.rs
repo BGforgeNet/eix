@@ -46,6 +46,8 @@ const _: () = {
 /// The server's world (`CWorldServer`), constructed in place by its static initialiser (0x589BE5 calls
 /// `CWorldServer::Construct` 0x589ED0).
 pub const SERVER_WORLD: Global<World> = Global::at(eix_sites::DATA_7AFF60);
+/// The server world's zone mode at +0x12D64. `CompleteBriefing` tests for 3 (base) before ticking its script.
+pub const SERVER_WORLD_ZONE_MODE: Global<u32> = Global::at(eix_sites::SERVER_WORLD_ZONE_MODE);
 /// The client's world (`CWorldClient`), constructed in place by its static initialiser (0x560625 calls
 /// `CWorldClient::Construct` 0x5612F0).
 pub const CLIENT_WORLD: Global<World> = Global::at(eix_sites::DATA_7AF5B8);
