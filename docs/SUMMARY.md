@@ -10,6 +10,7 @@
   - [Lua reference](lua-reference.md)
 - [Addon and loader](addon.md)
 - [SpellAddon options](spelladdon.md)
+- [EI_Plugin](ei-plugin.md)
 - [Fixes and features](engine.md)
 - [eix.ini](eix-ini.md)
 - [Development](development.md)

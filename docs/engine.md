@@ -70,7 +70,7 @@ each under `fixes` and logs its first 16 findings as warnings.
 
 ## Features
 
-AutoPause, encumbrance and [AutoAim](eix-ini.md#eiplugin) are off by default, FLAC music and INI variables on.
+AutoPause, encumbrance and [AutoAim](ei-plugin.md#gameplay) are off by default, FLAC music and INI variables on.
 The game options each have their own default.
 
 ### Game options

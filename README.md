@@ -2,8 +2,8 @@
 
 Engine fixes and tweaks for Evil Islands: Curse of the Lost Soul.
 
-EIX is an open source reimplementation of EI [addon.dll](docs/addon.md) and [SpellAddon](docs/spelladdon.md), with
-additional fixes and features.
+eix is an open source reimplementation of EI [addon.dll](docs/addon.md), [SpellAddon](docs/spelladdon.md) and
+[EI_Plugin](docs/ei-plugin.md), with additional fixes and features.
 
 Reference pages: [eix site](https://bgforgenet.github.io/eix/).
 
