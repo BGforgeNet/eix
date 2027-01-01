@@ -25,6 +25,7 @@ mod fatal_error_exit;
 mod find_handle_leak;
 mod full_screen_fallback;
 mod graph_gen;
+pub(crate) mod guest_sync_vars;
 mod heap_padding;
 mod keep_window;
 mod kill_script_outside;
@@ -37,12 +38,14 @@ mod morph_offsets;
 mod multiplayer_pause;
 mod multiplayer_slots;
 mod no_audio_device;
+mod player_killing;
 mod player_list_on_join;
 mod plugin_fixes;
 mod point_light_overflow;
 mod present_failure;
 mod quest_sort;
 mod screenshot_row_padding;
+mod second_master;
 mod sector_map_check;
 mod sector_map_duplicate;
 mod sector_map_reused_id;
@@ -193,6 +196,11 @@ const MOD_SETTINGS: &[(&str, Option<Switch>, Build)] = &[
     ),
     ("AutoAim", Some(auto_aim::off), auto_aim::build),
     (
+        "PlayerKilling",
+        Some(player_killing::off),
+        player_killing::build,
+    ),
+    (
         "BriefingCompletion",
         Some(briefing_completion::off),
         briefing_completion::build,
@@ -212,6 +220,16 @@ const MOD_SETTINGS: &[(&str, Option<Switch>, Build)] = &[
         "MasterServer",
         Some(master_server::off),
         master_server::build,
+    ),
+    (
+        "SecondMaster",
+        Some(second_master::off),
+        second_master::build,
+    ),
+    (
+        "GuestSyncVars",
+        Some(guest_sync_vars::off),
+        guest_sync_vars::build,
     ),
     ("PluginFixes", Some(plugin_fixes::off), plugin_fixes::build),
 ];
@@ -335,11 +353,14 @@ mod tests {
             [
                 "ShowTutorialDefault",
                 "AutoAim",
+                "PlayerKilling",
                 "BriefingCompletion",
                 "MultiplayerPause",
                 "MultiplayerSlots",
                 "ZoneGraph",
                 "MasterServer",
+                "SecondMaster",
+                "GuestSyncVars",
                 "PluginFixes",
                 "SectorMapCheck"
             ]
@@ -371,6 +392,7 @@ mod tests {
         setup.options.eix.multiplayer_limit = 8;
         setup.options.eix.multiplayer_pause = eix_core::eix_ini::MultiplayerPause::Everyone;
         setup.options.eix.master_server = "127.0.0.1".to_owned();
+        setup.options.eix.guest_sync_vars = vec!["test_variable".to_owned()];
         let mut built = 0;
         let writes = selected(1)
             .flat_map(|&(name, _, build)| {

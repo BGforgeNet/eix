@@ -2256,7 +2256,9 @@ function GSSetSyncVar(player: number, name: string, value: number): void
 
 <span class="eix">eix</span> Added by addon.dll.
 
-For host scripts. Sets the player's variable and sends it to that player's client with the game's variable message.
+The host sets the player's variable and sends it with the game's variable message. A guest may set their own player's
+variable, regardless of the player argument, after the host has set that name with this command and listed it in
+`[EIPlugin] GuestSyncVars`.
 
 ### GSGetVar
 
@@ -2866,6 +2868,26 @@ function PauseGame(value: number): void
 <span class="eix">eix</span> Added by addon.dll.
 
 Outside multiplayer, 0 requests a pause and any other value unpauses.
+
+### AddMercenary
+
+```ts
+function AddMercenary(player: number, index: number): void
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+Accepted for compatibility with legacy scripts. Leaves the party unchanged.
+
+### RemoveMercenary
+
+```ts
+function RemoveMercenary(player: number, index: number): void
+```
+
+<span class="eix">eix</span> Added by addon.dll.
+
+Accepted for compatibility with legacy scripts. Leaves the party unchanged.
 
 ### RecalcMercBriefings
 

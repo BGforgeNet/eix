@@ -836,7 +836,10 @@ pub struct AiBrain {
     _unknowna4: [u8; 0xD0 - 0xA4],
     /// What the unit perceives (ei-rebuild's `AIMemory memory`).
     pub memory: AiMemory,
-    _unknown118: [u8; 0x190 - 0x118],
+    _unknown118: [u8; 0x130 - 0x118],
+    /// The second list of units consulted for player-versus-player object synchronization.
+    pvp_contacts: *mut SeenNode,
+    _unknown134: [u8; 0x190 - 0x134],
 }
 
 /// The perception memory of an [`AiBrain`], up to the units it sees.
@@ -869,6 +872,8 @@ const _: () = {
     assert!(offset_of!(AiBrain, _unknowna4) == 0xA4);
     assert!(offset_of!(AiBrain, memory) == 0xD0);
     assert!(offset_of!(AiBrain, _unknown118) == 0x118);
+    assert!(offset_of!(AiBrain, pvp_contacts) == 0x130);
+    assert!(offset_of!(AiBrain, _unknown134) == 0x134);
     assert!(size_of::<AiBrain>() == 0x190);
     assert!(offset_of!(AiMemory, _unknown0) == 0x0);
     assert!(offset_of!(AiMemory, visible) == 0x44);
@@ -878,6 +883,24 @@ const _: () = {
 };
 
 impl AiBrain {
+    /// Whether either of the two contact lists used by PvP synchronization contains `unit`.
+    ///
+    /// # Safety
+    /// The brain and its contact lists must be live and unmodified for the duration of the call.
+    pub unsafe fn tracks_pvp_contact(&self, unit: *const Unit) -> bool {
+        for mut node in [self.memory.visible, self.pvp_contacts] {
+            while !node.is_null() {
+                // SAFETY: the caller guarantees that both lists and their nodes are live.
+                let entry = unsafe { &*node };
+                if core::ptr::eq(entry.unit, unit) {
+                    return true;
+                }
+                node = entry.next;
+            }
+        }
+        false
+    }
+
     /// Applies behaviour record `index` (`record` is its address): `AIBrain::ApplyBehaviour` 0x5D6630 (thiscall,
     /// the record and the index on the stack, `ret 8`).
     ///

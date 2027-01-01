@@ -134,6 +134,8 @@ const RECORDS: &[(&CStr, &CStr, Handler)] = &[
     (c"InvokeScript", c"sf", ei_plugin::invoke_script),
     (c"SaveVars", c"", ei_plugin::save_vars),
     (c"LoadVars", c"", ei_plugin::load_vars),
+    (c"AddMercenary", c"ff", ei_plugin::mercenary_command),
+    (c"RemoveMercenary", c"ff", ei_plugin::mercenary_command),
     (c"SetCallback", c"fs", ei_plugin::set_callback),
     (c"CBGetObjectArg", c"Off", ei_plugin::callback_object),
     (c"GSGetSyncVar", c"Ffs", ei_plugin::get_sync_var),

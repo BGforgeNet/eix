@@ -114,6 +114,37 @@ unsafe fn virtual_fn<F: Copy>(this: *mut c_void, slot: usize) -> F {
     unsafe { crate::hook::as_fn_at::<F>(address) }
 }
 
+/// Reads bytes from an open game stream, reporting whether all of them were present.
+///
+/// # Safety
+/// `this` must be a live readable byte stream of a supported game.exe on the game's thread.
+pub unsafe fn read_exact(this: *mut c_void, bytes: &mut [u8]) -> bool {
+    let Ok(len) = u32::try_from(bytes.len()) else {
+        return false;
+    };
+    // SAFETY: slot 1 of a readable byte stream is the Read method, as called by ReceiveMessages.
+    let read = unsafe {
+        virtual_fn::<unsafe extern "thiscall" fn(*mut c_void, *mut u8, u32) -> u32>(this, 1)
+    };
+    // SAFETY: the live stream and the output slice remain valid through the synchronous read.
+    unsafe { read(this, bytes.as_mut_ptr(), len) == len }
+}
+
+/// Writes bytes to an open game stream.
+///
+/// # Safety
+/// `this` must be a live writable byte stream of a supported game.exe on the game's thread.
+pub unsafe fn write_bytes(this: *mut c_void, bytes: &[u8]) {
+    let Ok(len) = u32::try_from(bytes.len()) else {
+        return;
+    };
+    // SAFETY: slot 2 of a writable byte stream is its Write method.
+    let write =
+        unsafe { virtual_fn::<unsafe extern "thiscall" fn(*mut c_void, *const u8, u32)>(this, 2) };
+    // SAFETY: the caller guarantees the stream and the slice lives through the synchronous write.
+    unsafe { write(this, bytes.as_ptr(), len) };
+}
+
 /// Opens the file stream at `this` for writing `path`, as the addon's `aigraph` does: the
 /// direction byte at +4 becomes 0, then the stream's file (at +0xC) opens through its vtable slot 8 with mode
 /// 0x1001 (create, write) and no exception object, and the stream's state byte at +5 records whether it opened.

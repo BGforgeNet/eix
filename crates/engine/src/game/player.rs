@@ -14,6 +14,7 @@ use eix_sites::Site;
 use super::item::Item;
 use super::object::EngineObject;
 use super::stl::{HashNode, HashTable};
+use super::stream;
 use super::unit::{Unit, UnitStats};
 use super::world::PlayerManager;
 use super::{Global, code};
@@ -73,12 +74,40 @@ pub struct PlayerClient {
     pub base: EngineObject,
     /// The player: `CPlayerClient::OnExperienceAll` 0x66A4AD reads its units through +0x1C.
     pub player: *mut Player,
+    _unknown20: [u8; 0x5C - 0x20],
+    outgoing: [u8; 0],
 }
 
 const _: () = {
     assert!(offset_of!(PlayerClient, base) == 0x0);
     assert!(offset_of!(PlayerClient, player) == 0x1C);
+    assert!(offset_of!(PlayerClient, _unknown20) == 0x20);
+    assert!(offset_of!(PlayerClient, outgoing) == 0x5C);
 };
+
+impl PlayerClient {
+    /// Appends a message to the player's outgoing stream and sends it through its normal connection.
+    ///
+    /// # Safety
+    /// `this` must be the live guest player connection on the game's thread, with its outgoing stream constructed.
+    pub unsafe fn send_message(this: *mut Self, message: &[u8]) {
+        // SAFETY: the caller guarantees the live, writable stream at this offset.
+        let outgoing = unsafe { &raw mut (*this).outgoing }.cast();
+        // SAFETY: as above; the input bytes live throughout the write.
+        unsafe { stream::write_bytes(outgoing, message) };
+        // SAFETY: SendToServer is a thiscall with no stack arguments and returns a status in EAX.
+        let send = unsafe {
+            code::<unsafe extern "thiscall" fn(*mut Self) -> i32>(
+                eix_sites::C_PLAYER_CLIENT_SEND_TO_SERVER,
+            )
+        };
+        // SAFETY: the live guest connection handles its ordinary send on the game's thread.
+        unsafe { send(this) };
+    }
+}
+
+/// The packet stream that the server's player-message loop is currently decoding.
+pub const SERVER_MESSAGE_STREAM: Global<c_void> = Global::at(eix_sites::DATA_7C83D0);
 
 /// A node of [`Player::units`].
 #[repr(C)]

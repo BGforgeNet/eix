@@ -3,10 +3,65 @@
 //! Each table is a game `std::vector` `{begin, end}` of fixed-size records, filled when the databases load.
 #![expect(unsafe_code, reason = "calls into game.exe's skill database")]
 
-use core::ffi::c_void;
+use core::ffi::{CStr, c_char, c_void};
 use core::mem::offset_of;
 
+use super::stl::HashTable;
+use super::unit::UnitPrototype;
 use super::{Global, code};
+
+/// A node in the unit prototype name index, as looked up by 0x514880.
+#[repr(C)]
+struct PrototypeNameNode {
+    next: *const Self,
+    name: *const c_char,
+    _name_end: *const c_char,
+    _name_allocation_end: *const c_char,
+    prototype: *const UnitPrototype,
+}
+
+const _: () = {
+    assert!(offset_of!(PrototypeNameNode, next) == 0);
+    assert!(offset_of!(PrototypeNameNode, name) == 4);
+    assert!(offset_of!(PrototypeNameNode, _name_end) == 8);
+    assert!(offset_of!(PrototypeNameNode, _name_allocation_end) == 12);
+    assert!(offset_of!(PrototypeNameNode, prototype) == 16);
+};
+
+const UNIT_PROTOTYPES_BY_NAME: Global<HashTable<PrototypeNameNode>> =
+    Global::at(eix_sites::DATA_7AF364);
+
+/// The first bucket head with a neutral prototype name, or null if no bucket has one.
+///
+/// # Safety
+/// The process must be a supported game.exe on the game's thread, with the unit database loaded.
+pub unsafe fn fallback_portrait_prototype() -> *const UnitPrototype {
+    const EXCLUDED: &[&[u8]] = &[b"npc", b"human", b"orc", b"undead", b"male", b"female"];
+    // SAFETY: the live index contains a vector of buckets. An empty index has no buckets to read.
+    let index = unsafe { &*UNIT_PROTOTYPES_BY_NAME.as_ptr() };
+    let mut bucket = index.buckets;
+    while bucket < index.buckets_end {
+        // SAFETY: this bucket is in the index.
+        let head = unsafe { *bucket };
+        // SAFETY: the bucket head is a live node or null.
+        if let Some(node) = unsafe { head.as_ref() }
+            && !node.name.is_null()
+            && !node.prototype.is_null()
+        {
+            // SAFETY: a populated prototype node owns a terminated name string.
+            let name = unsafe { CStr::from_ptr(node.name) }.to_bytes();
+            if !EXCLUDED.iter().any(|needle| {
+                name.windows(needle.len())
+                    .any(|part| part.eq_ignore_ascii_case(needle))
+            }) {
+                return node.prototype;
+            }
+        }
+        // SAFETY: bucket is inside the vector and may advance to its end.
+        bucket = unsafe { bucket.add(1) };
+    }
+    core::ptr::null()
+}
 
 /// A game `std::vector`'s first two pointers.
 #[repr(C)]

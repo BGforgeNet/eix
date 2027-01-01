@@ -82,9 +82,12 @@ RunDrain=100
 | `Briefings` | 1 (default): a multiplayer guest queues the local completion script when it sends a briefing completion to the server. 0: use the game's normal completion. |
 | `Pause` | 0 (default): normal multiplayer pause rules. 1: the host controls pause and resume. 2: all players can pause and resume. 3: refuse new pauses. Modes 1 and 2 announce both actions. This setting is read by the host. |
 | `NPlayers` | 1 to 12, default 6. Sets the maximum and initial value of the host's player slider. Above 7, players with this setting use compact portraits. |
+| `PK` | 0 (default): cooperative damage, looting and visibility rules. 1: the host allows damage and looting across parties and shares other players' units when detected by the receiving party. God mode still protects a unit. |
 | `GraphGen` | 0 (default): load the zone's graph as usual. 1: a modmaker's mode that generates a `.grp` beside each zone's mob on entry, then reloads the zone. |
 | `MasterServer` | Empty (default): use the game's multiplayer master server setting. A DNS name or IPv4 address uses that server for listing and registering public games. |
-| `Fixes` | 1 (default): show decimal item damage and refresh skins for units other than the hero. 0: use the game's handling. |
+| `SecondMaster` | Empty (default): no second master. A DNS name or IPv4 address receives a copy of public game announcements and supplies the game list if the primary master cannot be reached. Both masters use port 28004. |
+| `GuestSyncVars` | Empty (default): only the host can use `GSSetSyncVar`. List up to 64 comma-separated variable names that guests can write for their own player after the host first sets them with `GSSetSyncVar`. |
+| `Fixes` | 1 (default): show decimal item damage, refresh skins for units other than the hero, choose faces by model sex, and use a neutral portrait prototype when the player's prototype is missing. 0: use the game's handling. |
 
 These settings take effect independently of `[EngineFixes] Enabled`. If the game folder contains a detected
 `EI_Plugin.asi` build, the external plugin controls these options through its own INI.

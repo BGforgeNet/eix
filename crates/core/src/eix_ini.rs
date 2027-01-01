@@ -128,6 +128,8 @@ pub struct EixIni {
     pub encumbrance: encumbrance::Settings,
     /// `[EIPlugin] AutoAim`: default attacks aim at the head. Default 0.
     pub auto_aim: bool,
+    /// `[EIPlugin] PK`: enable player-versus-player rules. Default 0.
+    pub player_killing: bool,
     /// `[EIPlugin] Briefings`: queue a guest's local briefing completion script. Default 1.
     pub briefings: bool,
     /// `[EIPlugin] Pause`: multiplayer host pause policy. Default 0.
@@ -138,6 +140,10 @@ pub struct EixIni {
     pub graph_gen: bool,
     /// `[EIPlugin] MasterServer`: a DNS name or IPv4 address for the multiplayer list. Empty uses the game's setting.
     pub master_server: String,
+    /// `[EIPlugin] SecondMaster`: an optional alternate IPv4 master name for listing and public registration.
+    pub second_master: String,
+    /// `[EIPlugin] GuestSyncVars`: player variables a multiplayer guest may write for their own player.
+    pub guest_sync_vars: Vec<String>,
     /// `[EIPlugin] Fixes`: use decimal item damage and refresh other units' skins. Default 1.
     pub plugin_fixes: bool,
     /// `[Debug]`.
@@ -198,17 +204,44 @@ impl EixIni {
                 DEFAULT_MULTIPLAYER_LIMIT
             }
         };
-        let master = text(EI_PLUGIN_SECTION, "MasterServer");
-        let master = master.trim();
-        let master_server = if master
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.'))
-        {
-            master.to_owned()
-        } else {
-            warnings.push("[EIPlugin] MasterServer must be a DNS name or IPv4 address".to_owned());
-            String::new()
+        let mut read_master = |key| {
+            let master = text(EI_PLUGIN_SECTION, key);
+            let master = master.trim();
+            if master
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.'))
+            {
+                master.to_owned()
+            } else {
+                warnings.push(format!(
+                    "[EIPlugin] {key} must be a DNS name or IPv4 address"
+                ));
+                String::new()
+            }
         };
+        let master_server = read_master("MasterServer");
+        let second_master = read_master("SecondMaster");
+        let mut guest_sync_vars = Vec::new();
+        for name in text(EI_PLUGIN_SECTION, "GuestSyncVars")
+            .split(',')
+            .map(str::trim)
+        {
+            if name.is_empty() {
+                continue;
+            }
+            if !crate::ei_plugin::guest_sync_name(name.as_bytes()) {
+                warnings.push(format!("[EIPlugin] Invalid GuestSyncVars name: {name}"));
+                continue;
+            }
+            if guest_sync_vars.iter().any(|entry| entry == name) {
+                continue;
+            }
+            if guest_sync_vars.len() == crate::ei_plugin::GUEST_SYNC_MAX_VARIABLES {
+                warnings.push("[EIPlugin] GuestSyncVars allows at most 64 names".to_owned());
+                break;
+            }
+            guest_sync_vars.push(name.to_owned());
+        }
         let debug = DebugChecks {
             sector_map_check: int(DEBUG_SECTION, "SectorMapCheck", 0).cast_unsigned(),
         };
@@ -219,11 +252,14 @@ impl EixIni {
                 music,
                 encumbrance,
                 auto_aim: int(EI_PLUGIN_SECTION, "AutoAim", 0) != 0,
+                player_killing: int(EI_PLUGIN_SECTION, "PK", 0) != 0,
                 briefings: int(EI_PLUGIN_SECTION, "Briefings", 1) != 0,
                 multiplayer_pause: MultiplayerPause::from_ini(int(EI_PLUGIN_SECTION, "Pause", 0)),
                 multiplayer_limit,
                 graph_gen: int(EI_PLUGIN_SECTION, "GraphGen", 0) != 0,
                 master_server,
+                second_master,
+                guest_sync_vars,
                 plugin_fixes: int(EI_PLUGIN_SECTION, "Fixes", 1) != 0,
                 debug,
             },

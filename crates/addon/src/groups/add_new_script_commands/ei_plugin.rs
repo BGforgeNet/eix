@@ -9,13 +9,14 @@ use std::ffi::CString;
 
 use eix_engine::float::ftol;
 use eix_engine::game::object::{EngineObject, Vector3};
-use eix_engine::game::player::{NamedFloatTable, Player, PlayerServer};
+use eix_engine::game::player::{NamedFloatTable, Player, PlayerClient, PlayerServer};
 use eix_engine::game::script::{MISSION_SCRIPT, Script, ScriptObjectRef};
 use eix_engine::game::world::{CLIENT_WORLD, ClientWorld, SERVER_WORLD, World};
 use eix_engine::game::{flow, net};
 use eix_engine::hook::{self, Context, Mode};
 
 use super::Call;
+use crate::fixes::guest_sync_vars;
 use crate::groups::{BuildError, Labelled};
 use crate::report;
 
@@ -76,13 +77,35 @@ pub(super) fn get_sync_var(call: &Call) -> bool {
 pub(super) fn set_sync_var(call: &Call) -> bool {
     // SAFETY: this command runs on the game's thread with its session globals constructed.
     if unsafe { net::live_server() }.is_none() {
-        return report::script_error("GSSetSyncVar", b"Requires the multiplayer host");
+        // SAFETY: the script runs on the game's thread and the session globals are constructed.
+        if unsafe { net::is_multiplayer_client() } {
+            // SAFETY: CLIENT_WORLD is the live client world on the game's thread.
+            let player = unsafe { (*CLIENT_WORLD.as_ptr().cast::<ClientWorld>()).local };
+            if !player.is_null() {
+                // SAFETY: a guest's live CPlayer stores a CPlayerClient connection at +0x20.
+                let client = unsafe { (*player).server }.cast::<PlayerClient>();
+                if !client.is_null() {
+                    // SAFETY: the guest connection is live on the game's thread.
+                    if unsafe { guest_sync_vars::send(client, call.string(0), call.float(1)) } {
+                        return true;
+                    }
+                }
+            }
+        }
+        return report::script_error(
+            "GSSetSyncVar",
+            b"The host has not enabled this guest variable",
+        );
     }
     let player = server_player(call);
     if !player.is_null() {
         // SAFETY: the world returned a live player; only the game's thread reads or changes its server half.
         let server = unsafe { (*player).server };
         if !server.is_null() {
+            if let Some(capability) = guest_sync_vars::capability(call.string(0)) {
+                // SAFETY: the player's live connection sends the capability before the stock variable update.
+                unsafe { PlayerServer::send_string_event(server, &capability) };
+            }
             // SAFETY: the player's live server half can set the variable and send the normal variable message.
             unsafe { PlayerServer::set_variable(server, call.string(0), call.float(1)) };
             // SAFETY: the server half is still live on the game's thread.
@@ -165,6 +188,11 @@ pub(super) fn load_vars(_: &Call) -> bool {
             return report::script_error("LoadVars", b"Saved variables could not be restored");
         }
     }
+    true
+}
+
+/// The legacy commands changed an internal list that its gameplay code never used.
+pub(super) fn mercenary_command(_: &Call) -> bool {
     true
 }
 

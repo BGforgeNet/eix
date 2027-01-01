@@ -2566,8 +2566,9 @@ entries:
     category: vars
     source: addon
     description: >-
-      For host scripts. Sets the player's variable and sends it to that player's client with the game's
-      variable message.
+      The host sets the player's variable and sends it with the game's variable message. A guest may
+      set their own player's variable, regardless of the player argument, after the host has set that
+      name with this command and listed it in `[EIPlugin] GuestSyncVars`.
   - name: GSGetVar
     kind: function
     returns: number
@@ -3312,6 +3313,26 @@ entries:
     source: addon
     description: >-
       Outside multiplayer, 0 requests a pause and any other value unpauses.
+  - name: AddMercenary
+    kind: command
+    returns: void
+    params:
+      - {name: player, type: number}
+      - {name: index, type: number}
+    category: game
+    source: addon
+    description: >-
+      Accepted for compatibility with legacy scripts. Leaves the party unchanged.
+  - name: RemoveMercenary
+    kind: command
+    returns: void
+    params:
+      - {name: player, type: number}
+      - {name: index, type: number}
+    category: game
+    source: addon
+    description: >-
+      Accepted for compatibility with legacy scripts. Leaves the party unchanged.
   - name: RecalcMercBriefings
     kind: command
     returns: void

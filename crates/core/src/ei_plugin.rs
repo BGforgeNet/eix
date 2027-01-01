@@ -84,6 +84,23 @@ pub fn classify(data: &[u8]) -> AsiFile {
     }
 }
 
+/// The longest variable name accepted from a multiplayer guest.
+pub const GUEST_SYNC_NAME_MAX: usize = 96;
+/// The maximum number of guest-writable names tracked for a connection.
+pub const GUEST_SYNC_MAX_VARIABLES: usize = 64;
+/// The prefix of a multiplayer host's guest-variable advertisement.
+pub const GUEST_SYNC_EVENT_PREFIX: &[u8] = b"__eix_sync.";
+
+/// Whether a name fits the guest-variable protocol and is outside the extender's capability namespace.
+pub fn guest_sync_name(name: &[u8]) -> bool {
+    !name.is_empty()
+        && name.len() <= GUEST_SYNC_NAME_MAX
+        && !name.starts_with(GUEST_SYNC_EVENT_PREFIX)
+        && name
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-'))
+}
+
 /// The version an `[MOD] AddonVersion` value names, as the addon parses it: digits and at most three
 /// dots, never two in a row nor one first; missing parts are 0. `None` for a value the addon rejects.
 pub fn parse_version(text: &[u8]) -> Option<[i32; 4]> {

@@ -7,7 +7,7 @@
     reason = "calls into game.exe's session and network state code"
 )]
 
-use core::ffi::{CStr, c_void};
+use core::ffi::{CStr, c_char, c_void};
 use core::mem::offset_of;
 
 use eix_sites::Site;
@@ -16,6 +16,182 @@ use super::{Global, code};
 
 /// The game server (`g_gameServer`), a counted pointer, null when there is none.
 pub const GAME_SERVER: Global<*mut c_void> = Global::at(eix_sites::G_GAME_SERVER);
+
+/// An IPv4 socket address as the game's networking calls pass it.
+#[repr(C, align(4))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct V4Address {
+    family: u16,
+    /// UDP or TCP port in network byte order.
+    pub port: [u8; 2],
+    /// The bytes of the IPv4 address.
+    pub ip: [u8; 4],
+    padding: [u8; 8],
+}
+
+const _: () = {
+    assert!(offset_of!(V4Address, family) == 0);
+    assert!(offset_of!(V4Address, port) == 2);
+    assert!(offset_of!(V4Address, ip) == 4);
+    assert!(offset_of!(V4Address, padding) == 8);
+    assert!(size_of::<V4Address>() == 16);
+};
+
+impl V4Address {
+    /// An IPv4 address for the game's Winsock calls.
+    pub const fn new(ip: [u8; 4], port: u16) -> Self {
+        Self {
+            family: 2,
+            port: port.to_be_bytes(),
+            ip,
+            padding: [0; 8],
+        }
+    }
+
+    /// Compares the socket endpoint without considering padding.
+    pub fn same_endpoint(&self, other: &Self) -> bool {
+        self.family == other.family && self.port == other.port && self.ip == other.ip
+    }
+}
+
+/// The byte buffer used by `SocketDriver::SendTo` at 0x440B90.
+#[repr(C)]
+#[derive(Debug)]
+pub struct SendBuffer {
+    vtable: *const c_void,
+    begin: *const u8,
+    write_position: *const u8,
+    limit: *const u8,
+    written_end: *const u8,
+    block_offset: usize,
+}
+
+const _: () = {
+    assert!(offset_of!(SendBuffer, vtable) == 0);
+    assert!(offset_of!(SendBuffer, begin) == 4);
+    assert!(offset_of!(SendBuffer, write_position) == 8);
+    assert!(offset_of!(SendBuffer, limit) == 12);
+    assert!(offset_of!(SendBuffer, written_end) == 16);
+    assert!(offset_of!(SendBuffer, block_offset) == 20);
+};
+
+type SendTo = unsafe extern "thiscall" fn(*mut c_void, *const V4Address, *mut SendBuffer) -> u8;
+
+#[repr(C)]
+struct BindingNode {
+    next: *const Self,
+    _previous: *const Self,
+    binding: *const Binding,
+}
+
+#[repr(C)]
+struct Binding {
+    _header: [u8; 12],
+    login: *const LoginName,
+}
+
+#[repr(C)]
+struct LoginName {
+    _header: [u8; 12],
+    name: *const c_char,
+}
+
+#[repr(C)]
+struct ServerMasterBindings {
+    _header: [u8; 0x25A4],
+    end: *const BindingNode,
+}
+
+const _: () = {
+    assert!(offset_of!(BindingNode, next) == 0);
+    assert!(offset_of!(BindingNode, _previous) == 4);
+    assert!(offset_of!(BindingNode, binding) == 8);
+    assert!(offset_of!(Binding, _header) == 0);
+    assert!(offset_of!(Binding, login) == 12);
+    assert!(offset_of!(LoginName, _header) == 0);
+    assert!(offset_of!(LoginName, name) == 12);
+    assert!(offset_of!(ServerMasterBindings, _header) == 0);
+    assert!(offset_of!(ServerMasterBindings, end) == 0x25A4);
+};
+
+/// Mirrors the serialized master announcement on the game's socket, with the alternate master's binding extension.
+///
+/// # Safety
+/// `socket` and `packet` must be the live arguments of AnnounceToMaster's SendTo, on the game's thread, and
+/// `server` the live ServerSession containing the bindings listed in the advertisement.
+pub unsafe fn send_second_master_announcement(
+    socket: *mut c_void,
+    packet: *const SendBuffer,
+    server: *const c_void,
+    address: &V4Address,
+) {
+    // SAFETY: the caller guarantees these live, initialized game objects.
+    let packet = unsafe { &*packet };
+    // SAFETY: the caller guarantees a live server with this binding list layout.
+    let end = unsafe { (*server.cast::<ServerMasterBindings>()).end };
+    if end.is_null() || packet.begin.is_null() {
+        return;
+    }
+    let Some(size) = packet
+        .write_position
+        .max(packet.written_end)
+        .addr()
+        .checked_sub(packet.begin.addr())
+        .and_then(|written| written.checked_add(packet.block_offset))
+        .filter(|&size| size <= 2048)
+    else {
+        return;
+    };
+    // SAFETY: AnnounceToMaster's live buffer owns the serialized bytes of the length used by SendTo.
+    let mut bytes = unsafe { core::slice::from_raw_parts(packet.begin, size) }.to_vec();
+    bytes.extend_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
+    let count_at = bytes.len();
+    bytes.push(0);
+    // SAFETY: the sentinel is non-null and belongs to the live binding list.
+    let mut node = unsafe { (*end).next };
+    let mut count = 0u8;
+    while node != end {
+        let Some(next_count) = count.checked_add(1) else {
+            return;
+        };
+        // SAFETY: a node in the live, unchanged binding list has an initialized binding.
+        let binding = unsafe { (*node).binding };
+        // SAFETY: the live binding holds its login for the duration of the send.
+        let login = unsafe { (*binding).login };
+        // SAFETY: the live login owns the game's player-name string.
+        let name = unsafe { (*login).name };
+        // SAFETY: a registered binding has a NUL-terminated player name.
+        let name = unsafe { CStr::from_ptr(name) }.to_bytes_with_nul();
+        let Ok(len) = u8::try_from(name.len()) else {
+            return;
+        };
+        bytes.push(len);
+        bytes.extend_from_slice(name);
+        count = next_count;
+        // SAFETY: the current live list node points to the next node or its sentinel.
+        node = unsafe { (*node).next };
+    }
+    bytes[count_at] = count;
+    // SAFETY: the caller guarantees the live game socket and thread.
+    unsafe { send_bytes(socket, address, &bytes) };
+}
+
+// SAFETY: socket must be a live game SocketDriver and this must run on the game's thread.
+unsafe fn send_bytes(socket: *mut c_void, address: &V4Address, bytes: &[u8]) {
+    let mut packet = SendBuffer {
+        vtable: core::ptr::null(),
+        begin: bytes.as_ptr(),
+        write_position: bytes.as_ptr_range().end,
+        limit: bytes.as_ptr_range().end,
+        written_end: bytes.as_ptr_range().end,
+        block_offset: 0,
+    };
+    // SAFETY: 0x440B90 reads only the fields of SendBuffer and returns Boolean in AL.
+    let send_to = unsafe { code::<SendTo>(eix_sites::SOCKET_DRIVER_SEND_TO) };
+    // SAFETY: the wrapper is called on the game's thread with AnnounceToMaster's socket. The packet and address
+    // are alive across the synchronous send, which neither calls the buffer's vtable nor retains it.
+    unsafe { send_to(socket, address, &raw mut packet) };
+}
 
 /// Whether this game is a network client: `IsMultiplayerClient` 0x57F440, true when the game client is set and bit 31
 /// of its +4 word is clear. It reads no register, so the caller's `ecx` does not matter.
