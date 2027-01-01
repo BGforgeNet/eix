@@ -1,5 +1,5 @@
 //! eix.ini, eix's own settings in the mod folder (`docs/eix-ini.md`): `[EngineFixes]`, `[AutoPause]`, `[Music]`,
-//! `[Encumbrance]` and `[Debug]`.
+//! `[Encumbrance]`, `[EIPlugin]` and `[Debug]`.
 
 use crate::auto_pause::{self, Limits, Triggers};
 use crate::encumbrance;
@@ -66,6 +66,9 @@ impl FixSettings {
 /// The section of [`Music`].
 pub const MUSIC_SECTION: &str = "Music";
 
+/// The section for the built-in EI_Plugin options.
+pub const EI_PLUGIN_SECTION: &str = "EIPlugin";
+
 /// `[Music]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Music {
@@ -95,6 +98,8 @@ pub struct EixIni {
     pub music: Music,
     /// `[Encumbrance]`.
     pub encumbrance: encumbrance::Settings,
+    /// `[EIPlugin] AutoAim`: default attacks aim at the head. Default 0.
+    pub auto_aim: bool,
     /// `[Debug]`.
     pub debug: DebugChecks,
 }
@@ -148,6 +153,7 @@ impl EixIni {
                 auto_pause,
                 music,
                 encumbrance,
+                auto_aim: int(EI_PLUGIN_SECTION, "AutoAim", 0) != 0,
                 debug,
             },
             warnings,
@@ -214,6 +220,13 @@ mod tests {
             (64, 0, 0)
         );
         assert!(!none.auto_pause.any());
+    }
+
+    #[test]
+    fn auto_aim_is_opt_in() {
+        assert!(!EixIni::default().auto_aim);
+        assert!(!with("CONFIG", "AutoAim", 1).auto_aim);
+        assert!(with(EI_PLUGIN_SECTION, "AutoAim", 1).auto_aim);
     }
 
     #[test]

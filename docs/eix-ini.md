@@ -74,6 +74,15 @@ RunDrain=100
 |---|---|
 | `Flac` | 1 (default): a track plays from its `.flac` when there is one ([FLAC music](engine.md#flac-music)); 0: only the game's own stream code runs |
 
+## EIPlugin
+
+| Key | Value |
+|---|---|
+| `AutoAim` | 0 (default): use the game's random target part. A nonzero value makes plain attacks and attacks issued by the player-mode AI aim at the head. The numpad can still select a body part for a manual attack. |
+
+This setting takes effect independently of `[EngineFixes] Enabled`. If the game folder contains a detected
+`EI_Plugin.asi` build, the external plugin controls the option through its own INI.
+
 ## Debug
 
 [Debug checks](engine.md#debug-checks) for engine defects, all off by default. A check costs time where it looks,

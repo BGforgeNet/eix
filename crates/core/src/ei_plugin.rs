@@ -3,9 +3,10 @@
 //! `*.asi` scan.
 
 /// What one `.asi` file in the game folder is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AsiFile {
     /// Not an EI_Plugin build; it does not affect table T3.
+    #[default]
     Other,
     /// An EI_Plugin build the addon supports: table T3 stays on.
     Supported,

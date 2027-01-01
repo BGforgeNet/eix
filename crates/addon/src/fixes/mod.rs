@@ -12,6 +12,7 @@ use crate::log;
 use crate::setup::Setup;
 
 mod accepted_skills;
+mod auto_aim;
 mod briefing_text;
 mod cast_target_gone;
 mod diplomacy_sides;
@@ -178,11 +179,14 @@ const FIXES: &[(&str, Option<Switch>, Build)] = &[
 
 /// A mod's own settings that share the fixes' machinery: the mod chose them, so `[EngineFixes] Enabled` = 0 leaves
 /// them on.
-const MOD_SETTINGS: &[(&str, Option<Switch>, Build)] = &[(
-    "ShowTutorialDefault",
-    Some(show_tutorial_default::off),
-    show_tutorial_default::build,
-)];
+const MOD_SETTINGS: &[(&str, Option<Switch>, Build)] = &[
+    (
+        "ShowTutorialDefault",
+        Some(show_tutorial_default::off),
+        show_tutorial_default::build,
+    ),
+    ("AutoAim", Some(auto_aim::off), auto_aim::build),
+];
 
 /// Checks for engine defects, each off unless eix.ini's `[Debug]` sets it: a check also looks at the game without the
 /// fixes, so `[EngineFixes] Enabled` = 0 leaves them on.
@@ -298,7 +302,10 @@ mod tests {
 
     #[test]
     fn engine_fixes_0_leaves_only_the_mod_settings_and_the_debug_checks() {
-        assert_eq!(names(0), ["ShowTutorialDefault", "SectorMapCheck"]);
+        assert_eq!(
+            names(0),
+            ["ShowTutorialDefault", "AutoAim", "SectorMapCheck"]
+        );
     }
 
     #[test]

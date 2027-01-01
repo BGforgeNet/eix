@@ -13,7 +13,7 @@ Code: `crates/addon/src/fixes/`, one module per fix, applied in table order afte
   [game options](#game-options), switched in the same section.
 - No fix writes a place a SpellAddon feature patches, or changes what a multiplayer peer computes.
 - addon.log lists each fix under `fixes`: applied, failed with the reason, or off. With `Enabled` 0 one line says no
-  fix applied, and only the mod setting is listed.
+  fix applied. The mod settings and debug checks still apply as configured.
 
 The switches are in [eix.ini](eix-ini.md#enginefixes)'s `[EngineFixes]` section.
 
@@ -70,8 +70,8 @@ each under `fixes` and logs its first 16 findings as warnings.
 
 ## Features
 
-AutoPause and encumbrance are off by default, FLAC music and INI variables on; the game options each have their own
-default.
+AutoPause, encumbrance and [AutoAim](eix-ini.md#eiplugin) are off by default, FLAC music and INI variables on.
+The game options each have their own default.
 
 ### Game options
 

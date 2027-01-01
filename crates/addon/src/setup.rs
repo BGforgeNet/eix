@@ -46,6 +46,8 @@ pub(crate) struct Setup {
     pub(crate) mod_bink: ModBink,
     /// The predicates' inputs.
     pub(crate) options: Options,
+    /// The EI_Plugin build found in the game folder, with an unsupported build taking precedence.
+    pub(crate) ei_plugin: AsiFile,
     /// The mod folder in the ANSI code page, ending in `\`; empty when no mod is selected.
     pub(crate) mod_dir: Vec<u8>,
     /// The mod's archive table.
@@ -252,13 +254,13 @@ fn autoexec_lines() -> Vec<Vec<u8>> {
     }
 }
 
-/// The original's `*.asi` scan of the working folder: whether the "moved patches" (table T3) run. An
-/// EI_Plugin build the addon does not support, or an unreadable file named like one, turns them off.
-fn asi_scan_passes() -> bool {
+/// The original's `*.asi` scan of the working folder. An unsupported or unreadable EI_Plugin turns
+/// table T3 off even if another, supported build is also present.
+fn scan_ei_plugin() -> AsiFile {
     let Ok(entries) = std::fs::read_dir(".") else {
-        return true;
+        return AsiFile::Other;
     };
-    let mut passes = true;
+    let mut found = AsiFile::Other;
     for e in entries.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         if !name.to_ascii_lowercase().ends_with(".asi") {
@@ -272,24 +274,29 @@ fn asi_scan_passes() -> bool {
                         &format!("Failed to read ei plugin ({err}). Moved patches are disabled"),
                         &name,
                     );
-                    passes = false;
+                    found = AsiFile::Unsupported;
                 }
             }
             Ok(data) => match ei_plugin::classify(&data) {
                 AsiFile::Other => {}
-                AsiFile::Supported => log::info("options", "supported EI_Plugin.asi", &name),
+                AsiFile::Supported => {
+                    log::info("options", "supported EI_Plugin.asi", &name);
+                    if found == AsiFile::Other {
+                        found = AsiFile::Supported;
+                    }
+                }
                 AsiFile::Unsupported => {
                     log::warn(
                         "options",
                         "Not supported EI_Plugin.asi version. Moved patches are disabled",
                         &name,
                     );
-                    passes = false;
+                    found = AsiFile::Unsupported;
                 }
             },
         }
     }
-    passes
+    found
 }
 
 /// Stops the game with `text` in a box, as the original's fatal errors do.
@@ -379,7 +386,8 @@ pub(crate) fn read_for(exe_enables_t2: bool, mod_dir: Vec<u8>) -> Setup {
     if let Some(text) = ai_failure {
         fatal(&text);
     }
-    let asi_scan_passes = asi_scan_passes();
+    setup.ei_plugin = scan_ei_plugin();
+    let asi_scan_passes = setup.ei_plugin != AsiFile::Unsupported;
     if !asi_scan_passes {
         let needs = &setup.options.config.mod_.addon_version;
         // A version that does not parse has already stopped the game above.
