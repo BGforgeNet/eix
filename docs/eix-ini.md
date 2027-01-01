@@ -80,7 +80,7 @@ RunDrain=100
 |---|---|
 | `AutoAim` | 0 (default): use the game's random target part. A nonzero value makes plain attacks and attacks issued by the player-mode AI aim at the head. The numpad can still select a body part for a manual attack. |
 | `Briefings` | 1 (default): a multiplayer guest queues the local completion script when it sends a briefing completion to the server. 0: use the game's normal completion. |
-| `Pause` | 0 (default): normal multiplayer pause rules. 1: the host controls pause and resume. 2: all players can pause and resume. 3: refuse new pauses in hosted games, including native server requests. Resume remains available. Modes 1 and 2 announce both actions using the host's game texts. |
+| `Pause` | 0 (default): normal multiplayer pause rules. 1: the host controls pause and resume. 2: all players can pause and resume. 3: refuse new pauses in hosted games, including native server requests. Resume remains available. Modes 1 and 2 announce both actions. The host uses a custom `reserved_03` resume text if supplied and provides fallbacks for stock English, German and Russian texts. |
 | `NPlayers` | 1 to 12, default 6. A value other than 6 sets the initial room size, widens chat, and sets the slider maximum and portrait columns to at least 7. Above 7, players with this setting use compact portraits. |
 | `PK` | 0 (default): cooperative damage, looting and visibility rules. 1: the host allows damage and looting across parties and shares other players' units when detected by the receiving party. God mode still protects a unit. |
 | `GraphGen` | 0 (default): load the zone's graph as usual. 1: a modmaker's mode that updates the AI graph embedded in each zone's `.mob` on entry, saves the first input as `.mob.bak`, then reloads the zone. |
