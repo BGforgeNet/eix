@@ -85,8 +85,15 @@ pub(super) fn set_sync_var(call: &Call) -> bool {
                 // SAFETY: a guest's live CPlayer stores a CPlayerClient connection at +0x20.
                 let client = unsafe { (*player).server }.cast::<PlayerClient>();
                 if !client.is_null() {
+                    let name = call.string(0);
+                    let value = call.float(1);
                     // SAFETY: the guest connection is live on the game's thread.
-                    if unsafe { guest_sync_vars::send(client, call.string(0), call.float(1)) } {
+                    if unsafe { guest_sync_vars::send(client, name, value) } {
+                        // The same script can read its own authorized write before the next network update.
+                        // SAFETY: this is the live local player on the game's thread.
+                        let table = unsafe { &raw mut (*player).variables };
+                        // SAFETY: the table and script argument live through the native setter.
+                        unsafe { NamedFloatTable::set(table, name, value) };
                         return true;
                     }
                 }
