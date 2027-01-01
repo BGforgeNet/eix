@@ -7,6 +7,7 @@
     reason = "calls into game.exe's stream code and through stream vtables"
 )]
 
+use alloc::vec::Vec;
 use core::ffi::{CStr, c_void};
 
 use super::code;
@@ -71,6 +72,37 @@ pub unsafe fn destruct_memory_stream(this: *mut c_void) {
     };
     // SAFETY: the caller guarantees the stream and the thread.
     unsafe { f(this) }
+}
+
+#[repr(C)]
+struct MemoryStreamHeader {
+    _base: [u8; 0x18],
+    buffer: *const u8,
+    _capacity: u32,
+    _position: u32,
+    length: u32,
+}
+
+const _: () = {
+    assert!(core::mem::offset_of!(MemoryStreamHeader, _base) == 0x00);
+    assert!(core::mem::offset_of!(MemoryStreamHeader, buffer) == 0x18);
+    assert!(core::mem::offset_of!(MemoryStreamHeader, _capacity) == 0x1C);
+    assert!(core::mem::offset_of!(MemoryStreamHeader, _position) == 0x20);
+    assert!(core::mem::offset_of!(MemoryStreamHeader, length) == 0x24);
+};
+
+/// Copies the initialized contents of a game memory stream.
+///
+/// # Safety
+/// `this` must be a live CMemoryStream of a supported game.exe on the game's thread.
+pub unsafe fn memory_stream_bytes(this: *const c_void) -> Vec<u8> {
+    // SAFETY: the constructed stream holds the buffer and its initialized length in the header.
+    let header = unsafe { &*this.cast::<MemoryStreamHeader>() };
+    if header.length == 0 {
+        return Vec::new();
+    }
+    // SAFETY: the stream owns these initialized bytes and no game code runs during the copy.
+    unsafe { core::slice::from_raw_parts(header.buffer, header.length as usize) }.to_vec()
 }
 
 /// Constructs a closed file stream at `this`: `FileStream::Construct` 0x478470 (thiscall, plain `ret`).

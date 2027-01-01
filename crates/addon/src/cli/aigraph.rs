@@ -5,7 +5,7 @@
     reason = "the graph is built and saved through game.exe's start-up, world, AI map and stream code"
 )]
 
-use std::ffi::CStr;
+use std::ffi::{CStr, c_void};
 
 use eix_core::cli::{aigraph_args, graph_file};
 use eix_engine::game::ai::{AI_MAP, REGION_MAP, RegionMap};
@@ -65,8 +65,8 @@ fn load_game_data(multi: bool) {
     unsafe { start::load_databases(res) };
 }
 
-/// Builds the graph of the loaded zone and writes it for `mob`; the exit code.
-pub(crate) fn build_and_save(mob: &CStr) -> i32 {
+/// Builds the loaded zone's graph and passes the stream and resolved mob path to the writer.
+pub(crate) fn with_zone_graph<T>(mob: &CStr, write: impl FnOnce(*mut c_void, &[u8]) -> T) -> T {
     // SAFETY: a zone is loaded into the server world.
     unsafe { World::remove_all_units(SERVER_WORLD.as_ptr()) };
     // SAFETY: the region map and the AI map of the loaded zone.
@@ -86,25 +86,14 @@ pub(crate) fn build_and_save(mob: &CStr) -> i32 {
     unsafe { World::map_path(SERVER_WORLD.as_ptr(), &raw mut mapped, mob) };
     // SAFETY: constructed above.
     let mob_path = unsafe { text_of(&raw const mapped) };
-    let code = match std::path::absolute(path(&mob_path)) {
-        Ok(full) if !mob_path.is_empty() => {
-            let graph_path = graph_file(&ansi(full.as_os_str()));
-            let (text, code) = save_result(&graph_path, write_graph(graph, &graph_path));
-            print(&text);
-            code
-        }
-        Ok(_) | Err(_) => {
-            print(&[&b"Failed get full path of "[..], &mob_path, b"\n"].concat());
-            1
-        }
-    };
+    let result = write(graph, &mob_path);
     // SAFETY: constructed above, not used afterwards.
     unsafe { mfc::destroy(&raw mut mapped) };
     // SAFETY: the memory stream constructed above.
     unsafe { stream::destruct_memory_stream(graph) };
     // SAFETY: as above; the stream is not used afterwards.
     unsafe { stream::destroy_in_place(graph) };
-    code
+    result
 }
 
 /// Writes the graph stream to `file` through a game file stream; a
@@ -160,7 +149,20 @@ pub(super) fn run(args: &[Vec<u8>], runner: &[u8], mod_dir: &[u8]) -> i32 {
         print(b"Failed to load zone\n");
         return 1;
     }
-    build_and_save(&mob)
+    with_zone_graph(&mob, |graph, mob_path| {
+        match std::path::absolute(path(mob_path)) {
+            Ok(full) if !mob_path.is_empty() => {
+                let graph_path = graph_file(&ansi(full.as_os_str()));
+                let (text, code) = save_result(&graph_path, write_graph(graph, &graph_path));
+                print(&text);
+                code
+            }
+            Ok(_) | Err(_) => {
+                print(&[&b"Failed get full path of "[..], mob_path, b"\n"].concat());
+                1
+            }
+        }
+    })
 }
 
 #[cfg(test)]

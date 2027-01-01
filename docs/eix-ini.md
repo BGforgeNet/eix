@@ -83,7 +83,7 @@ RunDrain=100
 | `Pause` | 0 (default): normal multiplayer pause rules. 1: the host controls pause and resume. 2: all players can pause and resume. 3: refuse new pauses in hosted games, including native server requests. Resume remains available. Modes 1 and 2 announce both actions. |
 | `NPlayers` | 1 to 12, default 6. A value other than 6 sets the initial room size, widens chat, and sets the slider maximum and portrait columns to at least 7. Above 7, players with this setting use compact portraits. |
 | `PK` | 0 (default): cooperative damage, looting and visibility rules. 1: the host allows damage and looting across parties and shares other players' units when detected by the receiving party. God mode still protects a unit. |
-| `GraphGen` | 0 (default): load the zone's graph as usual. 1: a modmaker's mode that generates a `.grp` beside each zone's mob on entry, then reloads the zone. |
+| `GraphGen` | 0 (default): load the zone's graph as usual. 1: a modmaker's mode that updates the AI graph embedded in each zone's `.mob` on entry, saves the first input as `.mob.bak`, then reloads the zone. |
 | `MasterServer` | Empty (default): use the game's multiplayer master server setting. A DNS name or IPv4 address uses that server for listing and registering public games. |
 | `SecondMaster` | Empty (default): no second master. A DNS name or IPv4 address receives a copy of public game announcements and supplies the game list if the primary master cannot be reached. Both masters use port 28004. |
 | `NewMaster` | 1 uses `hat.gipat.ru` as the second master when `SecondMaster` is omitted. Defaults to 1 with an imported INI and 0 otherwise. Set `SecondMaster=` to disable the second master explicitly. |

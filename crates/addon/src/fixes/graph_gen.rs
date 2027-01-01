@@ -3,20 +3,29 @@
 
 use std::cell::Cell;
 use std::ffi::{CStr, c_void};
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::ops::Range;
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use eix_core::ei_plugin::AsiFile;
 use eix_core::options::CommandLine;
+use eix_engine::game::stream;
 use eix_engine::game::world::{SERVER_WORLD, World};
 use eix_engine::hook;
 
 use crate::groups::{BuildError, Labelled};
+use crate::setup::path;
 use crate::{cli, log, setup::Setup};
 
 type NewZone = unsafe extern "thiscall" fn(*mut World, *const u8, *const u8, *const u8) -> i32;
 type ReadGraph = unsafe extern "thiscall" fn(*mut World, *const u8, *const u8, *mut c_void) -> i32;
 
 static NEW_ZONE: AtomicUsize = AtomicUsize::new(0);
+
+const GRAPH_BLOCK: u32 = 0x3141_5926;
+const BLOCK_HEADER: usize = 8;
 
 thread_local! {
     static GENERATING: Cell<bool> = const { Cell::new(false) };
@@ -50,17 +59,91 @@ extern "thiscall" fn new_zone(
     if loaded != 0 {
         // SAFETY: NewZone receives a NUL-terminated mob name. The successful load leaves its map ready for generation.
         let name = unsafe { CStr::from_ptr(mob.cast()) };
-        let status = cli::save_zone_graph(name);
-        log::info(
-            "graphgen",
-            &format!("graph generation returned {status}"),
-            &name.to_string_lossy(),
-        );
+        let result = cli::with_zone_graph(name, |graph, mob_path| {
+            // SAFETY: the writer receives the constructed stream after graph serialization.
+            let bytes = unsafe { stream::memory_stream_bytes(graph) };
+            update_mob(&path(mob_path), &bytes)
+        });
+        if let Err(error) = result {
+            log::warn("graphgen", &error.to_string(), &name.to_string_lossy());
+        } else {
+            log::info(
+                "graphgen",
+                "updated the mob's AI graph",
+                &name.to_string_lossy(),
+            );
+        }
     }
     GENERATING.set(false);
     // SAFETY: the game's original arguments still live. The second load uses the normal reader and restores units
     // removed by the generator.
     unsafe { original(world, map, mob, zone) }
+}
+
+/// Top-level MOB blocks have a tag and a length that includes their header.
+fn graph_block(mob: &[u8]) -> io::Result<Range<usize>> {
+    let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid MOB block length");
+    let mut offset = 0;
+    let mut graph = None;
+    while offset < mob.len() {
+        let [a, b, c, d, e, f, g, h, ..] = &mob[offset..] else {
+            return Err(invalid());
+        };
+        let tag = u32::from_le_bytes([*a, *b, *c, *d]);
+        let length = u32::from_le_bytes([*e, *f, *g, *h]) as usize;
+        if length < BLOCK_HEADER || length > mob.len() - offset {
+            return Err(invalid());
+        }
+        let end = offset + length;
+        if tag == GRAPH_BLOCK {
+            if graph.is_some() {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "duplicate MOB graph block",
+                ));
+            }
+            graph = Some(offset..end);
+        }
+        offset = end;
+    }
+    Ok(graph.unwrap_or(offset..offset))
+}
+
+fn update_mob(mob: &Path, graph: &[u8]) -> io::Result<()> {
+    let length = u32::try_from(graph.len())
+        .ok()
+        .and_then(|length| length.checked_add(BLOCK_HEADER as u32))
+        .filter(|&length| length > BLOCK_HEADER as u32)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid AI graph length"))?;
+    let temporary = mob.with_added_extension("eix-graph.tmp");
+    let mut output = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)?;
+    let result = (|| {
+        let original = fs::read(mob)?;
+        let block = graph_block(&original)?;
+        output.write_all(&original[..block.start])?;
+        output.write_all(&GRAPH_BLOCK.to_le_bytes())?;
+        output.write_all(&length.to_le_bytes())?;
+        output.write_all(graph)?;
+        output.write_all(&original[block.end..])?;
+        output.sync_all()?;
+        drop(output);
+
+        // Keep the first input as .mob.bak. Renaming the staged file over the MOB leaves the backup intact.
+        let backup = mob.with_added_extension("bak");
+        match fs::hard_link(mob, &backup) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists && backup.is_file() => {}
+            Err(error) => return Err(error),
+        }
+        fs::rename(&temporary, mob)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
 }
 
 extern "thiscall" fn read_graph(
@@ -102,4 +185,40 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
             write: reader,
         },
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn regenerating_a_mob_preserves_its_data_and_first_backup() {
+        let directory = std::env::temp_dir().join(format!("eix-graph-{}", std::process::id()));
+        fs::create_dir(&directory).unwrap();
+        let mob = directory.join("sample.mob");
+        let original = [0x00, 0xA0, 0, 0, 9, 0, 0, 0, 0xED];
+        fs::write(&mob, original).unwrap();
+
+        update_mob(&mob, b"old graph").unwrap();
+        update_mob(&mob, b"replacement graph").unwrap();
+
+        let updated = fs::read(&mob).unwrap();
+        let graph = graph_block(&updated).unwrap();
+        assert_eq!(&updated[..graph.start], &original);
+        assert_eq!(
+            &updated[graph.start + BLOCK_HEADER..graph.end],
+            b"replacement graph"
+        );
+        assert_eq!(fs::read(mob.with_added_extension("bak")).unwrap(), original);
+
+        let invalid = &original[..8];
+        fs::write(&mob, invalid).unwrap();
+        assert_eq!(
+            update_mob(&mob, b"graph").unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(fs::read(&mob).unwrap(), invalid);
+        assert!(!mob.with_added_extension("eix-graph.tmp").exists());
+        fs::remove_dir_all(directory).unwrap();
+    }
 }
