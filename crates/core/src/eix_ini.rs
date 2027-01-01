@@ -35,6 +35,9 @@ pub struct FixSettings {
     /// `SpellsNeedAcceptedSkills`: 0 lets the camp's spell constructor count skills bought on the skills page before
     /// the purchase is accepted, as the game does. Default 1.
     pub spells_need_accepted_skills: u32,
+    /// `MapMarkerHighlight`: 0 lets a hovered brief-zone marker on Gipat light the zone it sits on even where that
+    /// zone has a marker of its own, as the game does. Default 1.
+    pub map_marker_highlight: u32,
 }
 
 impl Default for FixSettings {
@@ -59,6 +62,7 @@ impl FixSettings {
             clip_cursor_to_window: value("ClipCursorToWindow", 0),
             unit_panel_spells: value("UnitPanelSpells", 1),
             spells_need_accepted_skills: value("SpellsNeedAcceptedSkills", 1),
+            map_marker_highlight: value("MapMarkerHighlight", 1),
         }
     }
 }
@@ -201,9 +205,10 @@ mod tests {
                 f.player_list_on_join,
                 f.skip_disc_check,
                 f.unit_panel_spells,
-                f.spells_need_accepted_skills
+                f.spells_need_accepted_skills,
+                f.map_marker_highlight
             ),
-            (1, 1, 1, 1, 1, 1, 1)
+            (1, 1, 1, 1, 1, 1, 1, 1)
         );
         assert_eq!(
             (
@@ -242,6 +247,7 @@ mod tests {
             fixes("SpellsNeedAcceptedSkills", 0).spells_need_accepted_skills,
             0
         );
+        assert_eq!(fixes("MapMarkerHighlight", 0).map_marker_highlight, 0);
     }
 
     #[test]

@@ -27,6 +27,7 @@ mod keep_window;
 mod kill_script_outside;
 mod load_failure_leaks;
 mod lowercase_table;
+mod map_marker_highlight;
 mod mapped_file_message;
 mod missing_player_mode;
 mod morph_offsets;
@@ -173,6 +174,16 @@ const FIXES: &[(&str, Option<Switch>, Build)] = &[
             )
         }),
         accepted_skills::build,
+    ),
+    (
+        "MapMarkerHighlight",
+        Some(|s| {
+            setting(
+                s.options.eix.fixes.map_marker_highlight,
+                "MapMarkerHighlight",
+            )
+        }),
+        map_marker_highlight::build,
     ),
 ];
 
