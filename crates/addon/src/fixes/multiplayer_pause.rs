@@ -11,6 +11,7 @@ use eix_core::ei_plugin::AsiFile;
 use eix_core::eix_ini::MultiplayerPause;
 use eix_engine::game::mfc::{self, GameString};
 use eix_engine::game::net::{is_multiplayer_client, live_server};
+use eix_engine::game::text::{self, TEXTS};
 use eix_engine::game::world::World;
 use eix_engine::group::SiteWrite;
 use eix_engine::hook::{self, Context, Mode};
@@ -72,7 +73,21 @@ extern "C" fn resume_fallback(_: usize, ctx: &mut Context) {
     // SAFETY: MessageText owns this CString and cannot change it while the callback reads it.
     let text = unsafe { current.as_bytes() };
     let format = match text {
-        b"reserved" | b"reserved_03" | b"" => c"Game resumed by player %s",
+        b"reserved" | b"reserved_03" | b"" => {
+            // Stock English and German both use "reserved". Their pause formats identify the archive.
+            // SAFETY: the native lookup immediately above used this live text manager on the same thread.
+            let texts = unsafe { TEXTS.read() };
+            // SAFETY: the earlier borrow of the constructed string has ended. The lookup replaces its contents.
+            unsafe { text::get_string(texts, c"reserved_02", template) };
+            // SAFETY: GetString left the same constructed CString holding the pause format.
+            let pause = unsafe { &*template };
+            // SAFETY: the CString remains unchanged for this read.
+            if unsafe { pause.as_bytes() }.starts_with(b"Spieler %s") {
+                c"Spiel von %s fortgesetzt"
+            } else {
+                c"Game resumed by player %s"
+            }
+        }
         b"reserviert" | b"Reserviert" => c"Spiel von %s fortgesetzt",
         // Stock Russian placeholder and the resume format, in Windows-1251.
         b"\xC7\xE0\xF0\xE5\xE7\xE5\xF0\xE2\xE8\xF0\xEE\xE2\xE0\xED\xEE" => {
