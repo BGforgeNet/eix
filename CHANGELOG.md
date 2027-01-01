@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- A built-in [EI_Plugin](docs/ei-plugin.md), set under `[EIPlugin]` in [eix.ini](docs/eix-ini.md#eiplugin). Without
+  an external EI_Plugin ASI, the game folder's `EI_Plugin.ini` supplies the defaults.
+  - [Multiplayer](docs/ei-plugin.md#multiplayer): up to 12 players (`NPlayers`), damage and looting across parties
+    (`PK`), who may pause and resume (`Pause`), and the master server and a second master for public games.
+  - [Gameplay](docs/ei-plugin.md#gameplay): `AutoAim`, off by default, aims plain attacks at the head. `Fixes`, on
+    by default, shows decimal item damage, refreshes the skins of units other than the hero, chooses faces by model
+    sex and falls back to a neutral portrait.
+  - [Graph generation](docs/ei-plugin.md#graph-generation): `GraphGen`, off by default, updates the AI graph in each
+    zone's `.mob` on entry and keeps the first input as `.mob.bak`.
+  - [Script commands](docs/ei-plugin.md#scripting): `AddUnitToServerByIndex` and `InvokeScript`; with `Test=1` also
+    `SaveVars`, `LoadVars`, `SetCallback`, `CBGetObjectArg`, `GSGetSyncVar`, `GSSetSyncVar`, `AddMercenary` and
+    `RemoveMercenary`. `LegacyScripts` selects EI_Plugin's behaviour for the commands both share, and
+    `GuestSyncVars` lets guests write the listed variables for their own player.
+  - A multiplayer guest runs a briefing's completion script as it reports the completion (`Briefings`, on by
+    default).
+
 ## 0.3.3
 
 ### Added
