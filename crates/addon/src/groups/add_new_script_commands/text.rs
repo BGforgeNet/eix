@@ -54,7 +54,13 @@ pub(super) fn legacy_float_to_str(call: &Call) -> bool {
     if call.floats().len() >= 2 {
         return float_to_str(call);
     }
-    let value = FormatArg::Double(f64::from(call.float(0)));
+    let value = call.float(0);
+    if value == 0.0 && value.is_sign_negative() {
+        // The game's formatter drops the sign of zero, while legacy scripts see "-0".
+        call.set_text(b"-0");
+        return true;
+    }
+    let value = FormatArg::Double(f64::from(value));
     // SAFETY: script functions run on the game's thread; the format reads the one double given.
     call.set_text(&unsafe { mfc::format_bytes(c"%g", &[value]) });
     true
