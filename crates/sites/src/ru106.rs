@@ -949,6 +949,7 @@ pub const C_INTERFACE_3D_ON_STRING_EVENT__1E9: Site = Site::new(0x5F_8259);
 pub const C_INTERFACE_3D_ON_PLAYERS_CHANGED: Site = Site::new(0x5F_82D0);
 pub const C_INTERFACE_3D_TEXT_EXTENT__8F: Site = Site::new(0x5F_83CF);
 pub const C_INTERFACE_3D_MESSAGE_TEXT__9E: Site = Site::new(0x5F_8D2E);
+pub const C_INTERFACE_3D_MESSAGE_TEXT__C1: Site = Site::new(0x5F_8D51);
 pub const C_UI_REGION_SET_TIP: Site = Site::new(0x5F_C730);
 pub const C_UI_REGION_SET_RECT: Site = Site::new(0x5F_C9E0);
 pub const C_UI_REGION_SET_RECT__14: Site = Site::new(0x5F_C9F4);

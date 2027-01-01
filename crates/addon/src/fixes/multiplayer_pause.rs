@@ -9,6 +9,7 @@ use std::ffi::c_void;
 
 use eix_core::ei_plugin::AsiFile;
 use eix_core::eix_ini::MultiplayerPause;
+use eix_engine::game::mfc::{self, GameString};
 use eix_engine::game::net::{is_multiplayer_client, live_server};
 use eix_engine::game::world::World;
 use eix_engine::group::SiteWrite;
@@ -59,6 +60,28 @@ extern "C" fn resume_text(_: usize, ctx: &mut Context) {
     if RESUME_NOTICE.get() {
         ctx.set_stack_word(0, c"reserved_03".as_ptr() as u32);
     }
+}
+
+extern "C" fn resume_fallback(_: usize, ctx: &mut Context) {
+    if !RESUME_NOTICE.get() {
+        return;
+    }
+    let template = ctx.stack() as *mut GameString;
+    // SAFETY: MessageText just filled the constructed CString at ESP with the resume text.
+    let current = unsafe { &*template };
+    // SAFETY: MessageText owns this CString and cannot change it while the callback reads it.
+    let text = unsafe { current.as_bytes() };
+    let format = match text {
+        b"reserved" | b"reserved_03" | b"" => c"Game resumed by player %s",
+        b"reserviert" | b"Reserviert" => c"Spiel von %s fortgesetzt",
+        // Stock Russian placeholder and the resume format, in Windows-1251.
+        b"\xC7\xE0\xF0\xE5\xE7\xE5\xF0\xE2\xE8\xF0\xEE\xE2\xE0\xED\xEE" => {
+            c"\xC8\xE3\xF0\xEE\xEA %s \xE2\xFB\xEA\xEB\xFE\xF7\xE8\xEB \xF0\xE5\xE6\xE8\xEC \xEF\xE0\xF3\xE7\xFB"
+        }
+        _ => return,
+    };
+    // SAFETY: the constructed CString lives through MessageText's following native formatting call.
+    unsafe { mfc::assign(template, format) };
 }
 
 extern "C" fn disable_pausing(_: usize, ctx: &mut Context) {
@@ -139,6 +162,16 @@ pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
                         &[0x68, 0xEC, 0x30, 0x79, 0x00],
                         Mode::Before,
                         resume_text,
+                        0,
+                    )?,
+                },
+                Labelled {
+                    label: "MultiplayerPause replace reserved resume text".to_owned(),
+                    write: hook::context_hook(
+                        eix_sites::C_INTERFACE_3D_MESSAGE_TEXT__C1,
+                        &[0x8B, 0x44, 0x24, 0x24, 0x85, 0xC0],
+                        Mode::Before,
+                        resume_fallback,
                         0,
                     )?,
                 },
