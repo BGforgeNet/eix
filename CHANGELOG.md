@@ -8,8 +8,8 @@
   - [Multiplayer](docs/ei-plugin.md#multiplayer): up to 12 players (`NPlayers`), damage and looting across parties
     (`PK`), who may pause and resume (`Pause`), and the master server and a second master for public games.
   - [Gameplay](docs/ei-plugin.md#gameplay): `AutoAim`, off by default, aims plain attacks at the head. `Fixes`, on
-    by default, shows decimal item damage, refreshes the skins of units other than the hero, chooses faces by model
-    sex and falls back to a neutral portrait.
+    by default, shows a unit's Armor in its info panel with one decimal, as item descriptions do, refreshes the
+    skins of units other than the hero, chooses faces by model sex and falls back to a neutral portrait.
   - [Graph generation](docs/ei-plugin.md#graph-generation): `GraphGen`, off by default, updates the AI graph in each
     zone's `.mob` on entry and keeps the first input as `.mob.bak`.
   - [Script commands](docs/ei-plugin.md#scripting), on by default: `AddUnitToServerByIndex` and `InvokeScript`, and

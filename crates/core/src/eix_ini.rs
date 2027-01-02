@@ -150,7 +150,7 @@ pub struct EixIni {
     pub second_master: String,
     /// `[EIPlugin] GuestSyncVars`: player variables a multiplayer guest may write for their own player.
     pub guest_sync_vars: Vec<String>,
-    /// `[EIPlugin] Fixes`: use decimal item damage and refresh other units' skins. Default 1.
+    /// `[EIPlugin] Fixes`: show the unit panel's Armor with one decimal and refresh other units' skins. Default 1.
     pub plugin_fixes: bool,
     /// `[Debug]`.
     pub debug: DebugChecks,

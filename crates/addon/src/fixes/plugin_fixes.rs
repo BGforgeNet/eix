@@ -1,4 +1,4 @@
-//! EI_Plugin fixes for portraits, item damage text and unit skin refresh.
+//! EI_Plugin fixes for portraits, the unit panel's Armor text and unit skin refresh.
 #![expect(unsafe_code, reason = "reads the client's live figures and prototypes")]
 
 use core::ffi::{CStr, c_char};
@@ -150,7 +150,7 @@ extern "C" fn hud_prototype(_: usize, ctx: &mut Context) {
 pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
     let mut writes = vec![
         bytes(
-            "PluginFixes decimal item damage",
+            "PluginFixes decimal unit armor",
             eix_sites::ITEM_DAMAGE_LISTS__61,
             &[0x74, 0x1E],
             &[0xEB, 0x1E],

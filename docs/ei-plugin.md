@@ -35,7 +35,7 @@ pausing available.
 | Key | Value |
 |---|---|
 | `AutoAim` | 0 (default) uses the game's random target part. A nonzero value makes plain attacks and attacks issued by the player-mode AI aim at the head. The numpad can still select a body part for a manual attack. |
-| `Fixes` | 1 (default) shows decimal item damage, refreshes skins for units other than the hero when their figures are loaded, chooses faces by model sex, and uses a neutral portrait prototype when the player's prototype is missing. At 0, the game handles these as usual. |
+| `Fixes` | 1 (default) shows a unit's Armor in its info panel with one decimal, as item descriptions do, where the game cut it to a whole number; refreshes skins for units other than the hero when their figures are loaded, chooses faces by model sex, and uses a neutral portrait prototype when the player's prototype is missing. At 0, the game handles these as usual. |
 
 ## Graph generation
 
