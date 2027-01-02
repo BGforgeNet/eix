@@ -73,19 +73,19 @@ pub(super) fn build(setup: &Setup) -> Result<Vec<Labelled>, BuildError> {
     ];
     writes.extend([
         bytes(
-            "MultiplayerSlots chat panel origin",
+            "MultiplayerSlots base screen player row origin",
             eix_sites::C_CHAT_WINDOW_CONSTRUCT__77,
             &[0xC7, 0x86, 0xD8, 0, 0, 0, 0xD0, 1, 0, 0],
             &[0xC7, 0x86, 0xD8, 0, 0, 0, 0, 0, 0, 0],
         )?,
         bytes(
-            "MultiplayerSlots chat panel position",
+            "MultiplayerSlots base screen player row position",
             eix_sites::C_CHAT_WINDOW_CONSTRUCT__C3,
             &[0x68, 0xD0, 1, 0, 0],
             &[0x68, 0, 0, 0, 0],
         )?,
         bytes(
-            "MultiplayerSlots chat status column",
+            "MultiplayerSlots base screen player status column",
             eix_sites::C_CHAT_WINDOW_UPDATE__5A,
             &[0xBE, 0x18, 1, 0, 0],
             &[0xBE, 0xE8, 2, 0, 0],

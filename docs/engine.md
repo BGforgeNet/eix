@@ -13,7 +13,8 @@ Code: `crates/addon/src/fixes/`, one module per fix, applied in table order afte
   [game options](#game-options), switched in the same section.
 - No fix writes a place a SpellAddon feature patches, or changes what a multiplayer peer computes.
 - addon.log lists each fix under `fixes`: applied, failed with the reason, or off. With `Enabled` 0 one line says no
-  fix applied. The mod settings and debug checks still apply as configured.
+  fix applied. `ShowTutorialDefault`, the [EI_Plugin](ei-plugin.md) settings and the debug checks still apply as
+  configured.
 
 The switches are in [eix.ini](eix-ini.md#enginefixes)'s `[EngineFixes]` section.
 

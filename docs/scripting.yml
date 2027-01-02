@@ -421,6 +421,7 @@ entries:
     description: >-
       Converts a number to text. `precision` defaults to 3 and is clamped to 0 to 8; the fraction's trailing zeros are
       removed.
+      With `[EIPlugin] LegacyScripts`, [EI_Plugin's behaviour](ei-plugin.md#scripting) applies.
     note: >-
       `FloatToStr(100, 0)` is `100` (the original removes the integer part's zeros too, giving `1`)
   - name: RandStr
@@ -525,6 +526,7 @@ entries:
     source: addon
     description: >-
       Converts text to a number.
+      With `[EIPlugin] LegacyScripts`, [EI_Plugin's behaviour](ei-plugin.md#scripting) applies.
   - name: StrUpper
     kind: function
     returns: string
@@ -693,6 +695,7 @@ entries:
     description: >-
       Returns the group of the objects within the radius that pass the filter. Filter bits: 1 units, 2 other objects,
       4 living named objects.
+      With `[EIPlugin] LegacyScripts`, [EI_Plugin's behaviour](ei-plugin.md#scripting) applies.
   - name: AddMob
     kind: command
     returns: void
@@ -993,6 +996,7 @@ entries:
     description: >-
       Returns the nearest object within the radius that passes the filter, or no object. Filter bits: 1 units, 2 other
       objects, 4 living named objects.
+      With `[EIPlugin] LegacyScripts`, [EI_Plugin's behaviour](ei-plugin.md#scripting) applies.
   - name: RemoveObjectFromServer
     kind: command
     returns: void
@@ -1110,6 +1114,7 @@ entries:
     description: >-
       Returns the protection of a unit. `kind` 0 to 5 selects a body slot's layers and `part` 0 to 6 a damage type; a
       negative `kind` uses the computed protection.
+      With `[EIPlugin] LegacyScripts`, [EI_Plugin's behaviour](ei-plugin.md#scripting) applies.
   - name: GetDexterity
     kind: function
     returns: number
@@ -1189,6 +1194,7 @@ entries:
     description: >-
       Returns the experience of a unit: `max` (the default), `spent`, `penalty` (the experience not yet added) or
       `real` (experience plus penalty).
+      With `[EIPlugin] LegacyScripts`, [EI_Plugin's behaviour](ei-plugin.md#scripting) applies.
   - name: GiveDexterity
     kind: command
     returns: void
@@ -2110,6 +2116,7 @@ entries:
     source: addon
     description: >-
       Returns the number of the player the unit belongs to, or -1.
+      With `[EIPlugin] LegacyScripts`, [EI_Plugin's behaviour](ei-plugin.md#scripting) applies.
   - name: GetUnitOfPlayer
     kind: function
     returns: object
@@ -2556,7 +2563,7 @@ entries:
     source: eiplugin
     description: >-
       On the host, reads the player's variable. On a guest, reads the local player's copy, regardless of the
-      player argument. Returns 0 when the variable or player is missing.
+      player argument. Returns 0 when the variable or player is missing, and in single player.
   - name: GSSetSyncVar
     kind: command
     returns: void
@@ -2568,8 +2575,9 @@ entries:
     source: eiplugin
     description: >-
       The host sets the player's variable and sends it with the game's variable message. A guest may
-      set their own player's variable, regardless of the player argument, after the host has set that
-      name with this command and listed it in `[EIPlugin] GuestSyncVars`.
+      set their own player's variable, regardless of the player argument, after the host has listed the
+      name in `[EIPlugin] GuestSyncVars` and set it for that player with this command since they joined.
+      Other writes, and any in single player, raise a script error.
   - name: GSGetVar
     kind: function
     returns: number
@@ -2650,16 +2658,16 @@ entries:
     category: vars
     source: eiplugin
     description: >-
-      In a hosted multiplayer game, restores the in-memory snapshot of session variables `var_0` to `var_9`
-      taken by SaveVars. The world's script applies the values.
+      In a hosted multiplayer game, sets session variables `var_0` to `var_9` to the values SaveVars remembered, or
+      to 0 without an earlier SaveVars since the game started. The world's script applies the values.
   - name: SaveVars
     kind: command
     returns: void
     category: vars
     source: eiplugin
     description: >-
-      Takes an in-memory snapshot of session variables `var_0` to `var_9` for LoadVars and returns the local
-      network party to its hero file.
+      In a multiplayer game, remembers session variables `var_0` to `var_9` for LoadVars and saves your hero and
+      party to their hero file. A guest, or single player, remembers zeros; single player writes no hero file.
   - name: GSSetVarMax
     kind: command
     returns: void
@@ -3280,8 +3288,9 @@ entries:
     category: game
     source: eiplugin
     description: >-
-      Gets an object from the latest callback of event 0. Index 0 is the attacker and index 1 is the unit that died.
-      An unavailable object or any other event or index returns null.
+      Gets an object from the latest attack that ran the callback of event 0. Index 0 is the attacker and index 1 is
+      the unit that was attacked. An unavailable object, an attack without an attacker, or any other event or index
+      returns null.
   - name: SetCallback
     kind: command
     returns: void
@@ -3291,8 +3300,10 @@ entries:
     category: game
     source: eiplugin
     description: >-
-      Registers a script for event 0, death in combat. Use an empty string to clear it. Quote the callback's strings
-      with single quotes or backticks as in InvokeScript.
+      Registers commands for event 0, run after every attack on or damage to a living unit, whether it lands or not
+      and not only a fatal one; `KillUnit` counts. eix runs the text as `WorldScript(text)`, so it holds the commands
+      alone. Use an empty string to clear it. Quote the callback's strings with single quotes or backticks as in
+      InvokeScript.
   - name: InvokeScript
     kind: command
     returns: void
@@ -3302,7 +3313,8 @@ entries:
     category: game
     source: eiplugin
     description: >-
-      Queues the supplied script for the current world, once per rounded count. A nonpositive count does nothing.
+      Queues the supplied script block, such as `WorldScript(...)`, for the current world, once per rounded count. A
+      nonpositive count does nothing.
       Single quotes and backticks in text become double quotes. For example,
       `InvokeScript("WorldScript(ConsoleString('Hello!'))",2)` queues two copies.
   - name: PauseGame

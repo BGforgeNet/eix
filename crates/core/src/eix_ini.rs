@@ -126,7 +126,8 @@ pub struct EixIni {
     pub music: Music,
     /// `[Encumbrance]`.
     pub encumbrance: encumbrance::Settings,
-    /// `[EIPlugin] AutoAim`: default attacks aim at the head. Default 0.
+    /// `[EIPlugin] AutoAim`: aim at the head in attack orders without a chosen body part and in attacks a character
+    /// starts on its own. Default 0.
     pub auto_aim: bool,
     /// `[EIPlugin] Scripts`: register the commands specific to EIPlugin. Default 1.
     pub plugin_scripts: bool,
@@ -136,21 +137,26 @@ pub struct EixIni {
     pub legacy_scripts: bool,
     /// `[EIPlugin] PK`: enable player-versus-player rules. Default 0.
     pub player_killing: bool,
-    /// `[EIPlugin] Briefings`: queue a guest's local briefing completion script. Default 1.
+    /// `[EIPlugin] Briefings`: in a network game, mark a finished conversation's topic done and run its completion
+    /// script on that player's computer. Default 1.
     pub briefings: bool,
     /// `[EIPlugin] Pause`: multiplayer host pause policy. Default 0.
     pub multiplayer_pause: MultiplayerPause,
-    /// `[EIPlugin] NPlayers`: the room's initial limit and the number of portrait slots. Default 6.
+    /// `[EIPlugin] NPlayers`: the preselected Max Players of a new game; at a value other than 6 the slider and
+    /// portrait rows take at least 7. Default 6.
     pub multiplayer_limit: u8,
     /// `[EIPlugin] GraphGen`: regenerate the AI graph when entering a zone. Default 0.
     pub graph_gen: bool,
-    /// `[EIPlugin] MasterServer`: a DNS name or IPv4 address for the multiplayer list. Empty uses the game's setting.
+    /// `[EIPlugin] MasterServer`: a DNS name or IPv4 address for listing and registering public games. Empty uses the
+    /// game's setting.
     pub master_server: String,
-    /// `[EIPlugin] SecondMaster`: an optional alternate IPv4 master name for listing and public registration.
+    /// `[EIPlugin] SecondMaster`: a DNS name or IPv4 address of a second master. It also receives public game
+    /// announcements and supplies the list when the first is unreachable.
     pub second_master: String,
     /// `[EIPlugin] GuestSyncVars`: player variables a multiplayer guest may write for their own player.
     pub guest_sync_vars: Vec<String>,
-    /// `[EIPlugin] Fixes`: show the unit panel's Armor with one decimal and refresh other units' skins. Default 1.
+    /// `[EIPlugin] Fixes`: the unit panel's Armor with one decimal, monster and animal skin refresh, faces and the
+    /// new-hero list for figures other than human men and women, no crash on an unknown player hero. Default 1.
     pub plugin_fixes: bool,
     /// `[Debug]`.
     pub debug: DebugChecks,

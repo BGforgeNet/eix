@@ -1,4 +1,4 @@
-//! AutoAim chooses the head when an attack order uses the default target part (6, random).
+//! AutoAim chooses the head for a clicked attack without a body part and for an enemy a character picks itself.
 
 use eix_core::ei_plugin::AsiFile;
 use eix_engine::group::SiteWrite;
@@ -16,7 +16,8 @@ pub(super) fn off(setup: &Setup) -> Option<String> {
 
 pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
     // Click attacks: the switch's default is `mov dword [esp+8], 6`. The explicit parts have their own cases.
-    // Party AI: its default is `push 6` when issuing the attack order. Part 0 is the head in both paths.
+    // Player mode: `push 6` where a character attacks an enemy it picked; the resumed ordered attack at +0xFB stays
+    // random, as in EI_Plugin. Part 0 is the head in both paths.
     Ok(vec![
         Labelled {
             label: "AutoAim click attack".to_owned(),
@@ -27,7 +28,7 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
             )?,
         },
         Labelled {
-            label: "AutoAim party AI attack".to_owned(),
+            label: "AutoAim attack on a chosen enemy".to_owned(),
             write: SiteWrite::plain(
                 eix_sites::PLAYER_MODE_UPDATE_COMBAT__44C,
                 &[0x6A, 0x06],

@@ -203,7 +203,7 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
             write: entry,
         },
         Labelled {
-            label: "ZoneGraph read existing graph".to_owned(),
+            label: "ZoneGraph skip stored graph while generating".to_owned(),
             write: reader,
         },
     ])

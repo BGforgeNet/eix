@@ -1,4 +1,5 @@
-//! A multiplayer guest queues the local completion script after asking the server to complete a briefing.
+//! In a network game, host or guest, a finished conversation marks its topic done and queues its completion
+//! script locally, after the game has sent the completion to the server.
 #![expect(
     unsafe_code,
     reason = "reads the game's briefing arguments and queues a game script"
@@ -24,7 +25,7 @@ pub(super) fn off(setup: &Setup) -> Option<String> {
 }
 
 extern "C" fn queue(_: usize, ctx: &mut Context) {
-    // The guest path already sent the completion request and cleaned up its temporary array.
+    // The network path already sent the completion request and cleaned up its temporary array.
     ctx.resume = eix_sites::C_WORLD_SERVER_COMPLETE_BRIEFING__4D7;
     let (Some(player), Some(topic)) = (ctx.stack_word(0xA8 / 4), ctx.stack_word(0xAC / 4)) else {
         return;

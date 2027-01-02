@@ -1,4 +1,4 @@
-//! EI_Plugin fixes for portraits, the unit panel's Armor text and unit skin refresh.
+//! EI_Plugin fixes for faces, the new-hero list, the unit panel's Armor text and monster and animal skin refresh.
 #![expect(unsafe_code, reason = "reads the client's live figures and prototypes")]
 
 use core::ffi::{CStr, c_char};
@@ -47,7 +47,7 @@ const PORTRAITS: &[Portrait] = &[
         model_in_ecx: true,
     },
     Portrait {
-        label: "PluginFixes chat portrait sex",
+        label: "PluginFixes base screen player face sex",
         compare: sites::C_CHAT_WINDOW_SHOW_PLAYERS__267,
         expected: &[0x8A, 0x10, 0x8A, 0xCA, 0x3A, 0x17, 0x75, 0x1C],
         female: sites::C_CHAT_WINDOW_SHOW_PLAYERS__2C5,
@@ -156,7 +156,7 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
             &[0xEB, 0x1E],
         )?,
         Labelled {
-            label: "PluginFixes refresh unit skins".to_owned(),
+            label: "PluginFixes refresh monster and animal skins".to_owned(),
             write: hook::context_hook(
                 eix_sites::C_UNIT_CLIENT_SPECIFIC_REFRESH_SKINS__32,
                 &[0x0F, 0x85, 0xBA, 0, 0, 0],
@@ -166,7 +166,7 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
             )?,
         },
         Labelled {
-            label: "PluginFixes compare creation models by sex".to_owned(),
+            label: "PluginFixes new hero list by model sex".to_owned(),
             write: hook::context_hook(
                 sites::C_MP_HERO_SCREEN_CREATE__D15,
                 &[
@@ -179,7 +179,7 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
             )?,
         },
         Labelled {
-            label: "PluginFixes finish creation after building a model".to_owned(),
+            label: "PluginFixes new hero list skip second model test".to_owned(),
             write: SiteWrite::jmp(
                 sites::C_MP_HERO_SCREEN_CREATE__E7B,
                 &[
@@ -190,7 +190,7 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
             )?,
         },
         Labelled {
-            label: "PluginFixes chat portrait prototype fallback".to_owned(),
+            label: "PluginFixes base screen player face fallback".to_owned(),
             write: hook::context_hook(
                 sites::C_CHAT_WINDOW_SHOW_PLAYERS__1F7,
                 &[0x8B, 0x36, 0x8B, 0x6E, 0x04],
@@ -200,7 +200,7 @@ pub(super) fn build(_: &Setup) -> Result<Vec<Labelled>, BuildError> {
             )?,
         },
         Labelled {
-            label: "PluginFixes HUD portrait prototype fallback".to_owned(),
+            label: "PluginFixes party bar face fallback".to_owned(),
             write: hook::context_hook(
                 sites::C_HUD_PORTRAITS_REBUILD__4B7,
                 &[0x8B, 0x3F, 0x89, 0x7C, 0x24, 0x34],

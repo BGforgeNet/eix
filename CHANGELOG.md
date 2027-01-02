@@ -7,22 +7,26 @@
 - A built-in [EI_Plugin](docs/ei-plugin.md), set under `[EIPlugin]` in [eix.ini](docs/eix-ini.md#eiplugin).
   - [Multiplayer](docs/ei-plugin.md#multiplayer): up to 12 players (`NPlayers`), damage and looting across parties
     (`PK`), who may pause and resume (`Pause`), and the master server and a second master for public games.
-  - [Gameplay](docs/ei-plugin.md#gameplay): `AutoAim`, off by default, aims plain attacks at the head. `Fixes`, on
-    by default, shows a unit's Armor in its info panel with one decimal, as item descriptions do, refreshes the
-    skins of units other than the hero, chooses faces by model sex and falls back to a neutral portrait.
+  - [Gameplay](docs/ei-plugin.md#gameplay): `AutoAim`, off by default, aims attacks at the head when no body part
+    is chosen. `Fixes`, on by default, shows a unit's Armor in its info panel with one decimal, as item descriptions
+    do, refreshes monsters' and animals' skins as the game does humans' and orcs', gives heroes and party members
+    of figures other than human men and women a male or female face, lists heroes of every figure on the multiplayer
+    new-hero screen, and shows a stand-in face, or none, for another player's hero that the local database lacks,
+    where the game crashes.
   - [Graph generation](docs/ei-plugin.md#graph-generation): `GraphGen`, off by default, updates the AI graph in each
     zone's `.mob` on entry and keeps the first input as `.mob.bak`.
   - [Script commands](docs/ei-plugin.md#scripting), on by default: `AddUnitToServerByIndex` and `InvokeScript`, and
     with `Test` (on unless `LegacyScripts` is) `SaveVars`, `LoadVars`, `SetCallback`, `CBGetObjectArg`,
-    `GSGetSyncVar`, `GSSetSyncVar`, `AddMercenary` and `RemoveMercenary`. `LegacyScripts` selects EI_Plugin's
-    behaviour for the commands both share, and `GuestSyncVars` lets guests write the listed variables for their own
-    player.
-  - A multiplayer guest runs a briefing's completion script as it reports the completion (`Briefings`, on by
-    default).
+    `GSGetSyncVar`, `GSSetSyncVar`, and `AddMercenary` and `RemoveMercenary`, accepted without effect.
+    `LegacyScripts` selects EI_Plugin's behaviour for the commands both share, and `GuestSyncVars` lets guests write
+    the listed variables for their own player once the host has set them for that player.
+  - In multiplayer, finishing a conversation marks its topic done and runs its completion script on the computer
+    of the player who talked (`Briefings`, on by default).
   - Without an external EI_Plugin ASI, an `EI_Plugin.ini` in the game folder supplies the defaults, and its presence
-    alone changes three: `NPlayers` to 7, `LegacyScripts` to 1 and the second master to `hat.gipat.ru`, where the
-    file sets none of them. eix then looks the server up at start and sends it the announcements of public games,
-    with the players' names. `SecondMaster=` in eix.ini turns the second master off.
+    changes three: `NPlayers` to 7, unless the file sets it; the second master to `hat.gipat.ru`, unless the file
+    has `NewMaster=0`; and `LegacyScripts` to 1, which also turns `Test` off. eix then looks the server up at start and
+    sends it the announcements of public games, with the players' names. `SecondMaster=` in eix.ini turns the second
+    master off, and eix.ini overrides the other two.
 
 ### Changed
 

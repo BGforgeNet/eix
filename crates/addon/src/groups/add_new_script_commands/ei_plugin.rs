@@ -22,7 +22,7 @@ use crate::report;
 
 thread_local! {
     static SAVED_VARS: Cell<[f32; 10]> = const { Cell::new([0.0; 10]) };
-    static DEATH_CALLBACK: RefCell<Option<CString>> = const { RefCell::new(None) };
+    static HIT_CALLBACK: RefCell<Option<CString>> = const { RefCell::new(None) };
     static CALLBACK_OBJECTS: Cell<[Option<ObjectIdentity>; 2]> = const { Cell::new([None; 2]) };
 }
 
@@ -41,6 +41,14 @@ fn fragment(text: &[u8]) -> CString {
         })
         .collect();
     crate::setup::c_string_until_nul(&text)
+}
+
+/// The stored callback script: EI_Plugin runs the callback text as `WorldScript(text)`.
+fn callback_script(text: &[u8]) -> CString {
+    let mut script = b"WorldScript(".to_vec();
+    script.extend_from_slice(text);
+    script.push(b')');
+    fragment(&script)
 }
 
 fn server_player(call: &Call) -> *mut Player {
@@ -209,7 +217,7 @@ pub(super) fn mercenary_command(_: &Call) -> bool {
 pub(super) fn set_callback(call: &Call) -> bool {
     if ftol(f64::from(call.float(0)).round()) == 0 {
         let text = call.string(0).to_bytes();
-        DEATH_CALLBACK.replace((!text.is_empty()).then(|| fragment(text)));
+        HIT_CALLBACK.replace((!text.is_empty()).then(|| callback_script(text)));
     }
     true
 }
@@ -231,9 +239,9 @@ pub(super) fn callback_object(call: &Call) -> bool {
     true
 }
 
-/// TakeHit is handling a dead unit about to be filed in the world's update map.
-extern "C" fn queue_death_callback(_: usize, ctx: &mut Context) {
-    let Some(fragment) = DEATH_CALLBACK.with_borrow(Clone::clone) else {
+/// TakeHit is handling a hit on a living unit, about to file it in the world's update map.
+extern "C" fn queue_hit_callback(_: usize, ctx: &mut Context) {
+    let Some(fragment) = HIT_CALLBACK.with_borrow(Clone::clone) else {
         return;
     };
     CALLBACK_OBJECTS.set([ctx.edi, ctx.stack_word(0).unwrap_or(0)].map(|address| {
@@ -259,12 +267,12 @@ extern "C" fn reset_callback_objects(_: usize, _: &mut Context) {
 pub(super) fn callback_hooks() -> Result<[Labelled; 2], BuildError> {
     Ok([
         Labelled {
-            label: "SetCallback unit death".to_owned(),
+            label: "SetCallback unit hit".to_owned(),
             write: hook::context_hook(
                 eix_sites::C_UNIT_SERVER_TAKE_HIT__72,
                 &[0xE8, 0x19, 0x96, 0x03, 0x00],
                 Mode::After,
-                queue_death_callback,
+                queue_hit_callback,
                 0,
             )?,
         },
@@ -279,4 +287,17 @@ pub(super) fn callback_hooks() -> Result<[Labelled; 2], BuildError> {
             )?,
         },
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn callback_text_runs_as_a_world_script_with_double_quotes() {
+        assert_eq!(
+            callback_script(b"ConsoleString('hit `x`')").as_bytes(),
+            b"WorldScript(ConsoleString(\"hit \"x\"\"))"
+        );
+    }
 }
