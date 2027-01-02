@@ -126,8 +126,8 @@ pub struct EixIni {
     pub music: Music,
     /// `[Encumbrance]`.
     pub encumbrance: encumbrance::Settings,
-    /// `[EIPlugin] AutoAim`: aim at the head in attack orders without a chosen body part and in attacks a character
-    /// starts on its own. Default 0.
+    /// `[EIPlugin] AutoAim`: aim at the head in attack orders without a chosen body part and in attacks that units
+    /// under the party AI (party, added by a script, charmed) start on their own. Default 0.
     pub auto_aim: bool,
     /// `[EIPlugin] Scripts`: register the commands specific to EIPlugin. Default 1.
     pub plugin_scripts: bool,

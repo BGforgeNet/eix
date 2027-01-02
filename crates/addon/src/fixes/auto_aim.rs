@@ -1,4 +1,5 @@
-//! AutoAim chooses the head for a clicked attack without a body part and for an enemy a character picks itself.
+//! AutoAim chooses the head for a clicked attack without a body part and for an enemy that a unit under the party
+//! AI (party characters, units a script adds or gives UMPlayer, charmed units) picks itself.
 
 use eix_core::ei_plugin::AsiFile;
 use eix_engine::group::SiteWrite;
